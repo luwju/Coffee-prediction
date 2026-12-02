@@ -1,0 +1,23 @@
+checks
+  PASS  CatBoost: Table 4.Y in modeling_report.md §3 matches classification_report.txt
+  PASS  XGBoost: Table 4.Y in modeling_report.md §3 matches classification_report.txt
+  PASS  RandomForest: Table 4.Y in modeling_report.md §3 matches classification_report.txt
+  PASS  Ridge: Table 4.Y in modeling_report.md §3 matches classification_report.txt
+  PASS  CatBoost: accuracy recomputed from holdout_predictions.csv (0.6712) matches
+  PASS  CatBoost: confusion matrix sums to the holdout size (5,532)
+  PASS  CatBoost: predicted tiers follow <4.50 / 4.50-7.50 / >=7.50
+  PASS  XGBoost: accuracy recomputed from holdout_predictions.csv (0.6640) matches
+  PASS  XGBoost: confusion matrix sums to the holdout size (5,532)
+  PASS  XGBoost: predicted tiers follow <4.50 / 4.50-7.50 / >=7.50
+  PASS  RandomForest: accuracy recomputed from holdout_predictions.csv (0.6656) matches
+  PASS  RandomForest: confusion matrix sums to the holdout size (5,532)
+  PASS  RandomForest: predicted tiers follow <4.50 / 4.50-7.50 / >=7.50
+  PASS  Ridge: accuracy recomputed from holdout_predictions.csv (0.6244) matches
+  PASS  Ridge: confusion matrix sums to the holdout size (5,532)
+  PASS  Ridge: predicted tiers follow <4.50 / 4.50-7.50 / >=7.50
+
+best classification model : CatBoost (accuracy 0.6712, macro F1 0.6532)
+best regression model     : XGBoost (holdout MAE 1.868 USD/kg)
+  wrote outputs/reports/thesis_classification_tables.md   99 lines   4,987 bytes
+  wrote outputs/tables/classification_summary.csv   17 lines     884 bytes
+ALL CHECKS PASSED

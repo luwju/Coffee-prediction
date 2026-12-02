@@ -1,0 +1,193 @@
+
+==============================================================================
+TRAIN 4 MODELS -- risk-free regression + tier classification
+==============================================================================
+  holdout fold 4 is touched exactly once, at the end, for every model
+
+==============================================================================
+STEP 0 -- LOAD, ASSERT THE PROTOCOL
+==============================================================================
+  data/processed/model_ready_coffee.csv: 27,664 rows x 25 cols
+  data/processed/fold_assignments.csv: 27,664 rows | data/processed/split_assignments.csv: 27,664 rows
+  PASS  row counts equal across the three files
+  PASS  fold_id matches fold_assignments row-for-row
+  PASS  fold_id_random matches fold_assignments
+  PASS  role matches split_assignments row-for-row
+  PASS  keys are unique
+  TRAIN_CV rows   : 22,132 (folds [0, 1, 2, 3])
+  HOLDOUT_FOLD5 rows: 5,532 (folds [4])
+  PASS  the holdout is exactly fold 4
+  PASS  the CV folds are 0..3 and exclude the holdout
+  PASS  roles partition the rows
+  PASS  holdout is destination-disjoint from TRAIN_CV
+
+  Why the CV column is 4-fold, not 5: fold 4 IS the holdout. Running 5-fold CV
+  over fold_id 0..4 would train on the holdout and then evaluate on it, which is
+  the single most common way a thesis number becomes unreproducible. CV here is
+  out-of-fold inside TRAIN_CV (folds 0-3); the holdout is fitted once, on a model
+  that has never seen those 5,532 rows or their 21 destinations.
+
+STEP 1 -- price tiers from the ACTUAL price
+------------------------------------------------------------------------------
+  thresholds: Commercial < 4.50 <= Premium < 7.50 <= Specialty USD/kg
+  tier          TRAIN_CV rows    share   median USD/kg
+  Commercial            3,793   17.14%            3.80
+  Premium               9,127   41.24%            6.17
+  Specialty             9,212   41.62%            9.21
+  PASS  every TRAIN_CV row falls in exactly one tier
+  PASS  all three tiers are populated in TRAIN_CV
+  holdout shares: Commercial 1,342, Premium 2,253, Specialty 1,937
+
+  Tiers are derived from price, never from the model, so they are a fixed
+  partition of the same quantity the regressors predict - which is why the
+  classification numbers below are a re-reading of the regression, not new
+  information.
+
+==============================================================================
+STEP 2 -- TRAIN 4 MODELS
+==============================================================================
+
+design
+------------------------------------------------------------------------------
+  CatBoost      : native categoricals + monotone(grade_valid_numeric) = -1,
+                  800 iters, depth 6, lr 0.05,
+                  library-default CTR settings
+  XGBoost       : fold-safe target encoding (k=10) for destination_raw, origin_grade,
+                  one-hot for 7 low-cardinality columns
+  RandomForest  : same matrix as XGBoost, 400 trees, min_samples_leaf 3
+  Ridge         : same matrix, standardised inside the fold, alpha=1.0
+
+  Every transformer is fitted on the training rows of the fold it belongs to:
+  the target encoding, the one-hot vocabulary and the scaler never see the rows
+  they score. No hyperparameter was tuned on the holdout.
+  CatBoost      CV MAE   2.265 | holdout MAE   2.041 USD/kg
+  XGBoost       CV MAE   2.265 | holdout MAE   1.868 USD/kg
+  RandomForest  CV MAE   2.135 | holdout MAE   1.894 USD/kg
+  Ridge         CV MAE   2.376 | holdout MAE   2.228 USD/kg
+  PASS  all CV predictions are finite
+  PASS  all holdout predictions are finite
+
+==============================================================================
+STEP 3 -- REGRESSION EVALUATION (USD/kg, back-transformed)
+==============================================================================
+  naive back-transform: price = exp(predicted log_price) (median, not mean -
+  the smearing factor is reported in the markdown)
+  noise floor = 11.3% MAPE (within origin x grade cell, relative MAD)
+
+  model         split               MAE     RMSE   MAPE%  R2(price)  R2(log)
+  RandomForest  CV_folds0-3       2.135   18.965   18.22     0.2615   0.7178
+  XGBoost       CV_folds0-3       2.265   18.459   20.79     0.3003   0.6851
+  CatBoost      CV_folds0-3       2.265   19.219   18.00     0.2415   0.6994
+  Ridge         CV_folds0-3       2.376   20.560   20.06     0.1320   0.6626
+  XGBoost       HOLDOUT_FOLD5     1.868   14.336   21.30     0.3616   0.6894
+  RandomForest  HOLDOUT_FOLD5     1.894   14.581   21.49     0.3396   0.6801
+  CatBoost      HOLDOUT_FOLD5     2.041   15.357   21.15     0.2675   0.6739
+  Ridge         HOLDOUT_FOLD5     2.228   16.231   25.04     0.1817   0.5859
+
+noise-floor check (a model below 11.3% would be reading the future)
+------------------------------------------------------------------------------
+  RandomForest  CV_folds0-3     MAPE  18.22% (+6.92 pp vs floor)  ok
+  XGBoost       CV_folds0-3     MAPE  20.79% (+9.49 pp vs floor)  ok
+  CatBoost      CV_folds0-3     MAPE  18.00% (+6.70 pp vs floor)  ok
+  Ridge         CV_folds0-3     MAPE  20.06% (+8.76 pp vs floor)  ok
+  XGBoost       HOLDOUT_FOLD5   MAPE  21.30% (+10.00 pp vs floor)  ok
+  RandomForest  HOLDOUT_FOLD5   MAPE  21.49% (+10.19 pp vs floor)  ok
+  CatBoost      HOLDOUT_FOLD5   MAPE  21.15% (+9.85 pp vs floor)  ok
+  Ridge         HOLDOUT_FOLD5   MAPE  25.04% (+13.74 pp vs floor)  ok
+  PASS  no model beats the noise floor (else suspect leakage)
+
+reference baselines on the holdout (not models, a sanity frame)
+------------------------------------------------------------------------------
+  global training median (6.859 USD/kg): MAE 3.326 | RMSE 17.980 | MAPE 38.95% | R2 -0.0042
+  destination median (in-sample):        MAE 3.326 | RMSE 17.980 | MAPE 38.95% | R2 -0.0042
+
+  the best model beats the global-median baseline by 43.8% MAE
+
+==============================================================================
+STEP 4 -- CLASSIFICATION ON PRICE TIERS (predicted bins vs actual bins)
+==============================================================================
+  CatBoost      accuracy 0.6712 | macro F1 0.6532 | macro P 0.7115 | macro R 0.6377
+  XGBoost       accuracy 0.6640 | macro F1 0.6207 | macro P 0.6875 | macro R 0.6171
+  RandomForest  accuracy 0.6656 | macro F1 0.6266 | macro P 0.6843 | macro R 0.6220
+  Ridge         accuracy 0.6244 | macro F1 0.5761 | macro P 0.6339 | macro R 0.5783
+
+  wrote: outputs/figures/confusion_matrices.png (2x2 grid, 3x3 matrices, holdout rows)
+
+==============================================================================
+STEP 5 -- FIGURES (300 dpi)
+==============================================================================
+  wrote: outputs/figures/model_comparison.png (MAE / RMSE / R2 / MAPE, red line = 11.3% floor)
+
+SHAP -- CatBoost, top 15 features
+------------------------------------------------------------------------------
+   1. grade_cat              mean|SHAP| = 0.0977 log-units
+   2. origin_single          mean|SHAP| = 0.0594 log-units
+   3. qty_log                mean|SHAP| = 0.0500 log-units
+   4. month                  mean|SHAP| = 0.0439 log-units
+   5. destination_raw        mean|SHAP| = 0.0325 log-units
+   6. grade_valid_numeric    mean|SHAP| = 0.0325 log-units
+   7. origin_grade           mean|SHAP| = 0.0300 log-units
+   8. cert_count             mean|SHAP| = 0.0236 log-units
+   9. qty_bucket             mean|SHAP| = 0.0181 log-units
+  10. process_label          mean|SHAP| = 0.0093 log-units
+  wrote: outputs/figures/shap_summary.png (categorical axes are frequency-ordered codes)
+
+actual vs predicted -- best holdout model: XGBoost (1.868 USD/kg MAE)
+------------------------------------------------------------------------------
+  wrote: outputs/figures/actual_vs_predicted.png
+  wrote: outputs/tables/holdout_predictions.csv (5,532 holdout rows)
+
+==============================================================================
+STEP 6 -- STATISTICAL SIGNIFICANCE (CatBoost vs XGBoost, holdout)
+==============================================================================
+  paired absolute residuals, n = 5,532
+  CatBoost mean |err| 2.0409 USD/kg | XGBoost mean |err| 1.8684 USD/kg
+  mean difference     +0.1725 USD/kg (negative favours CatBoost)
+  paired t-test       t = +4.0804, p = 4.559e-05
+  Wilcoxon signed-rank W = 6260977.0, p = 1.122e-31
+  Cohen's dz          +0.0549
+  significant at 5%   : YES
+
+  Both tests are reported because absolute residuals are skewed and the
+  t-test assumes normality of the difference: the Wilcoxon does not. When they
+  disagree, believe the Wilcoxon.
+
+monotone ablation: what the constraint sign actually does
+------------------------------------------------------------------------------
+  CatBoost monotone -1 (data-verified)                       MAE 2.041 | MAPE 21.15% | R2 0.2675
+  CatBoost monotone +1 (as written in grade_monotone_map.csv) MAE 2.068 | MAPE 20.43% | R2 0.2466
+  CatBoost monotone none (unconstrained)                     MAE 1.983 | MAPE 20.58% | R2 0.2897
+
+  The +1 row is the experiment the map warns about: the constraint flattens the
+  grade signal instead of sharpening it. That is the empirical answer to the
+  GRADE_MONOTONE_SIGN flag raised in the missing-data step.
+
+==============================================================================
+STEP 7 -- WRITE THE REPORT
+==============================================================================
+  wrote: outputs/reports/modeling_report.md (238 lines)
+
+output checks
+------------------------------------------------------------------------------
+  PASS  outputs/tables/modeling_results.csv written
+  PASS  outputs/reports/classification_report.txt written
+  PASS  outputs/figures/confusion_matrices.png written
+  PASS  outputs/figures/model_comparison.png written
+  PASS  outputs/figures/shap_summary.png written
+  PASS  outputs/figures/actual_vs_predicted.png written
+  PASS  outputs/tables/holdout_predictions.csv written
+  PASS  outputs/reports/modeling_report.md written
+  PASS  modeling_results.csv has 4 models x 2 splits
+  PASS  all metrics finite
+  PASS  every confusion matrix sums to the holdout size
+
+summary
+------------------------------------------------------------------------------
+  CatBoost      holdout MAE   2.041 USD/kg | MAPE  21.15% | R2  0.2675 | accuracy 0.6712
+  XGBoost       holdout MAE   1.868 USD/kg | MAPE  21.30% | R2  0.3616 | accuracy 0.6640
+  RandomForest  holdout MAE   1.894 USD/kg | MAPE  21.49% | R2  0.3396 | accuracy 0.6656
+  Ridge         holdout MAE   2.228 USD/kg | MAPE  25.04% | R2  0.1817 | accuracy 0.6244
+
+  best holdout model : XGBoost
+  noise floor        : 11.3% MAPE -- not crossed by any model
+  CatBoost vs XGBoost: p = 4.559e-05 (t-test), p = 1.122e-31 (Wilcoxon) -> significant

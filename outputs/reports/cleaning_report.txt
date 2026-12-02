@@ -1,0 +1,535 @@
+==============================================================================
+ETHIOPIAN COFFEE EXPORT DATASET -- CLEANING REPORT
+==============================================================================
+source file          : data/raw/final coffee data-Sheet1.csv
+report generated     : 2026-12-02 10:25:06
+tooling              : Python 3.11.9 / pandas 3.0.3
+scope                : cleaning, parsing, feature extraction, validation only (no modelling)
+
+------------------------------------------------------------------------------
+1. ROW COUNTS
+------------------------------------------------------------------------------
+initial rows (as loaded)         :  28,529
+after type coercion              :  28,529  (no rows removed)
+after STEP 4 validity filtering  :  28,529
+kept after roasted flagging      :  28,529  (roasted rows flagged, NOT removed)
+final rows in cleaned_coffee.csv :  28,529
+
+nulls after coercion: ass_date=0, value_etb=1, value_usd=0, net_wt_kg=0
+
+------------------------------------------------------------------------------
+2. STEP 4 FILTERING
+------------------------------------------------------------------------------
+dropped rows : 0 (0.0000% of input)
+reason breakdown: none -- every row satisfied date/value/weight/brand validity.
+
+------------------------------------------------------------------------------
+3. GRADE DISTRIBUTION
+------------------------------------------------------------------------------
+  grade 1      :   6,258  (21.94%)
+  grade 2      :   6,375  (22.35%)
+  grade 3      :   1,304  ( 4.57%)
+  grade 4      :   5,992  (21.00%)
+  grade 5      :   5,380  (18.86%)
+  grade 6      :   1,479  ( 5.18%)
+  grade NaN    :   1,741  ( 6.10%)
+  grade 6 = 'UG' / 'UNDER GRADE' fallback; grade_missing == 1 for 1,741 rows.
+
+------------------------------------------------------------------------------
+4. ORIGIN COVERAGE
+------------------------------------------------------------------------------
+  origin_djimmah             2,306
+  origin_yirgacheffe         4,526
+  origin_sidamo              7,683
+  origin_guji                4,388
+  origin_limu                1,884
+  origin_lekempti            2,740
+  origin_harar                 487
+  origin_kaffa                 280
+  origin_sheka                 264
+  origin_bench_maji            532
+  origin_wolaita                12
+  origin_nekemte               791
+  origin_tepi                  101
+  origin_gemadro                45
+  origin_west_arsi             165
+  origin_kochere               192
+  origin_gesha                 340
+  origin_bale                   89
+  origin_arbegona               39
+
+  n_origins == 0 : 3,943 rows (13.82%) -- brand text carries no recognisable origin.
+  examples:
+    - ETHIOPIAN GREEN COFFEE CROP YEAR 2021-22 GRADE:2 WASHED (0001 )
+    - COFFEE -3200 BAGS UNWASHED ARABICA ETHIOPINA YIRGACHFFEE G-4 (CERT NO.0445-0454 )
+    - WASHED COFFEE ( )
+    - ROASTED AND GROUNDED COFFEE ( )
+    - ETHIOPIAN ORIGIN GREEN COFFEE BEAN NATURAL LEKEMET G4 CROP YEAR 21/22 (CER NO. 0053 0054 0055 )
+    - ETHIOPIAN ORIGIN GREEN COFFEE BEAN NATURAL DJIMMA G4 CROP YEAR 21/22 (CER NO. 0015-0016-0017 )
+    - ETHIOPIAN COFFEE UN WASHED ARABICA DJIMMA GRADE 5 CROP 2021/2022 (CERT 017,018,019,020 )
+    - ETHIOPIAN ORIGIN UNWASHED ARABIC DIJMAH GRADE 5 (CER NO. 0006 )
+    - WASHED ARABICA ETHIOPIAANDERECHA GRADE 1 COFFEE (SERT NO.0059 071-45475576---ET552---15-07-2022)
+    - GREEN COFFEE-ETHIOPIA ARABICA WASHED YIGRACHEFFEE GRADE 2 (CART NO.0001 )
+    - ETHIOPIAN COFFEE UN WASHED ARABICA DJIMMA GRADE 5 CROP 2021/2022 (CERT013,014,015,/016 Wagon no 8701
+    - ETHIOPIAN ARABICA WASHED COFFEE DUYENA GRADE 2 (CERT.NO. 0049 )
+
+  Within those unlabelled rows, apparent origin mentions the SPECIFIED patterns miss
+  (measured for information only -- the origin dictionary was left exactly as specified):
+    DJIMMA / DIJMAH / DJIMA (djimmah misspellings)        378
+    LEKEMET / LEKEMTI (lekempti misspellings)              91
+    YIRGACHFFEE / YIGRACHEFFEE / YERGACHEFFE              128
+    sub-origin names not in the 19-origin list              7
+  => n_origins == 0 should be read as 'no origin matched the specified dictionary',
+     not 'no origin stated'. Adding the spellings above would recover these rows.
+
+------------------------------------------------------------------------------
+5. PROCESS / QUALITY FLAGS
+------------------------------------------------------------------------------
+  process_conflict (washed AND unwashed) : 985
+  is_roasted                             : 371
+  is_washed / is_unwashed                : 8,712 / 13,620
+  is_natural / is_honey / is_anaerobic   : 6,227 / 61 / 82
+  is_organic / is_peaberry / gesha       : 291 / 24 / 340
+
+------------------------------------------------------------------------------
+6. DESTINATION
+------------------------------------------------------------------------------
+distinct destinations before: 103 | after: 103
+
+BEFORE standardization (raw values, descending):
+  United States                        3,520
+  Saudi Arabia                         3,347
+  Germany                              2,472
+  Korea, Republic of                   2,253
+  Belgium                              1,946
+  Japan                                1,823
+  China                                1,703
+  United Arab Emirates                 1,092
+  Australia                              957
+  Italy                                  936
+  Taiwan, Province of China              858
+  Sudan                                  825
+  France                                 697
+  United Kingdom                         538
+  Canada                                 520
+  Russian Federation                     487
+  Netherlands                            470
+  Jordan                                 331
+  Hong Kong                              313
+  Singapore                              302
+  Turkey                                 302
+  Spain                                  271
+  Israel                                 236
+  Latvia                                 213
+  South Africa                           174
+  Greece                                 169
+  Egypt                                  146
+  Sweden                                 130
+  Malaysia                               123
+  Poland                                 103
+  New Zealand                             89
+  Oman                                    82
+  Estonia                                 80
+  Qatar                                   80
+  Yemen                                   70
+  Ukraine                                 61
+  Kuwait                                  60
+  Switzerland                             53
+  Norway                                  48
+  Romania                                 48
+  Morocco                                 44
+  Denmark                                 37
+  Lebanon                                 36
+  Hungary                                 36
+  Portugal                                33
+  Djibouti                                32
+  Slovenia                                30
+  Czech Republic                          28
+  Algeria                                 28
+  Georgia                                 22
+  Finland                                 20
+  Bahrain                                 20
+  Lithuania                               16
+  Nigeria                                 14
+  Pakistan                                14
+  Argentina                               12
+  Bulgaria                                11
+  Libyan Arab Jamahiriya                  11
+  Indonesia                               10
+  Somalia                                  9
+  Syrian Arab Republic                     8
+  Austria                                  8
+  Armenia                                  7
+  Tunisia                                  7
+  Mongolia                                 7
+  Ireland                                  6
+  Macau                                    6
+  Viet Nam                                 6
+  Madagascar                               5
+  Kenya                                    5
+  Senegal                                  5
+  India                                    5
+  Belarus                                  5
+  Swaziland                                4
+  Iran, Islamic Republic of                4
+  Botswana                                 4
+  Croatia                                  4
+  Cote d'Ivoire                            4
+  Zambia                                   3
+  Cyprus                                   3
+  Malawi                                   3
+  Ghana                                    2
+  Mali                                     2
+  Thailand                                 2
+  South Sudan                              2
+  Iraq                                     2
+  Reunion                                  2
+  Seychelles                               2
+  Togo                                     1
+  Kazakstan                                1
+  Serbia                                   1
+  Zimbabwe                                 1
+  Brazil                                   1
+  Uganda                                   1
+  Azerbaijan                               1
+  Mexico                                   1
+  Dominican Republic                       1
+  Congo                                    1
+  Mauritius                                1
+  Chile                                    1
+  United Republic of Tanzania              1
+  Albania                                  1
+  Bangladesh                               1
+
+AFTER standardization:
+  USA                                  3,520
+  Saudi Arabia                         3,347
+  Germany                              2,472
+  South Korea                          2,253
+  Belgium                              1,946
+  Japan                                1,823
+  China                                1,703
+  UAE                                  1,092
+  Australia                              957
+  Italy                                  936
+  Taiwan                                 858
+  Sudan                                  825
+  France                                 697
+  UK                                     538
+  Canada                                 520
+  Russian Federation                     487
+  Netherlands                            470
+  Jordan                                 331
+  Hong Kong                              313
+  Singapore                              302
+  Turkey                                 302
+  Spain                                  271
+  Israel                                 236
+  Latvia                                 213
+  South Africa                           174
+  Greece                                 169
+  Egypt                                  146
+  Sweden                                 130
+  Malaysia                               123
+  Poland                                 103
+  New Zealand                             89
+  Oman                                    82
+  Estonia                                 80
+  Qatar                                   80
+  Yemen                                   70
+  Ukraine                                 61
+  Kuwait                                  60
+  Switzerland                             53
+  Norway                                  48
+  Romania                                 48
+  Morocco                                 44
+  Denmark                                 37
+  Lebanon                                 36
+  Hungary                                 36
+  Portugal                                33
+  Djibouti                                32
+  Slovenia                                30
+  Czech Republic                          28
+  Algeria                                 28
+  Georgia                                 22
+  Finland                                 20
+  Bahrain                                 20
+  Lithuania                               16
+  Nigeria                                 14
+  Pakistan                                14
+  Argentina                               12
+  Bulgaria                                11
+  Libyan Arab Jamahiriya                  11
+  Indonesia                               10
+  Somalia                                  9
+  Syrian Arab Republic                     8
+  Austria                                  8
+  Armenia                                  7
+  Tunisia                                  7
+  Mongolia                                 7
+  Ireland                                  6
+  Macau                                    6
+  Viet Nam                                 6
+  Madagascar                               5
+  Kenya                                    5
+  Senegal                                  5
+  India                                    5
+  Belarus                                  5
+  Swaziland                                4
+  Iran, Islamic Republic Of                4
+  Botswana                                 4
+  Croatia                                  4
+  Cote D'Ivoire                            4
+  Zambia                                   3
+  Cyprus                                   3
+  Malawi                                   3
+  Ghana                                    2
+  Mali                                     2
+  Thailand                                 2
+  South Sudan                              2
+  Iraq                                     2
+  Reunion                                  2
+  Seychelles                               2
+  Togo                                     1
+  Kazakstan                                1
+  Serbia                                   1
+  Zimbabwe                                 1
+  Brazil                                   1
+  Uganda                                   1
+  Azerbaijan                               1
+  Mexico                                   1
+  Dominican Republic                       1
+  Congo                                    1
+  Mauritius                                1
+  Chile                                    1
+  United Republic Of Tanzania              1
+  Albania                                  1
+  Bangladesh                               1
+
+Mappings applied (case-insensitive match on the raw value):
+  Korea, Republic of                 -> South Korea    (2,253 rows)
+  Taiwan, Province of China          -> Taiwan         (858 rows)
+  United States                      -> USA            (3,520 rows)
+  United Kingdom                     -> UK             (538 rows)
+  United Arab Emirates               -> UAE            (1,092 rows)
+  (title-casing applied to every value; blank values would become UNKNOWN)
+  side effect of title-casing: "Cote d'Ivoire" -> "Cote D'Ivoire" and
+  "Iran, Islamic Republic of" -> "Iran, Islamic Republic Of"; content unchanged.
+
+------------------------------------------------------------------------------
+7. DUPLICATES
+------------------------------------------------------------------------------
+  exact duplicate rows (all group members) : 2,401
+  exact duplicate rows (removable copies)  : 1,348
+  near-duplicate rows (all group members)  : 6,538
+  no rows dropped on duplicates (flag only).
+
+------------------------------------------------------------------------------
+8. PRICE OUTLIERS
+------------------------------------------------------------------------------
+  price_usd_kg  Q1=5.3572  Q3=8.7818  IQR=3.4246
+  price_outlier_low  (<0.2202) : 0
+  price_outlier_high (>13.9188) : 1,193
+  price_extreme_high (>19.0557) : 577
+  observed price_usd_kg min/max            : 0.3098 / 1,459.6091
+  NOTE: the LOW fence lies below the observed minimum, so price_outlier_low is 0 by construction.
+        Cheap by-product rows (husk / pet flakes, 0.31-0.59 USD/kg) are therefore NOT flagged.
+        See section 13 for recommended alternatives.
+
+  Top 10 highest price_usd_kg:
+    idx  17573 | 1,459.6091 |      3.30 kg | SUPER NATURAL SIDAMA KERAMO AUCTION LOT GRADE 1FAYSEL ABDOSH TST-EST-0002-2025
+    idx   2590 |   924.7316 |     52.00 kg | NATURAL WEST ARSI GRADE 1 KOKOSA COFFEE (CERT NO. 0005 )
+    idx  13520 |   920.1532 |     96.00 kg | NATURAL SIDAMO GRADE 1
+    idx   2765 |   913.3281 |    240.00 kg | 8 BOXE NATURAL SIDAMO GRAE 1 COFFEE COE LOT 1A (AWB#071-44974311, FLIGHT#ET684)
+    idx   2229 |   907.7572 |    210.00 kg | NATURAL SIDAMO GRADE 1 (AWB#071-44974252 FLIGHT#ET672)
+    idx  17039 |   711.5518 |     44.00 kg | NATURAL SIDAMA KERAMO SUPER NATURAL GRADE 1 CROP YEAR 2024/2025 TESTI-BG-0007-20
+    idx  26991 |   662.5000 |     10.00 kg | ETHIOPIAN GREEN COFFEE NATURAL SIDAMA G1 EPN01 CROP YEAR 2025/26
+    idx  26749 |   641.6667 |     15.00 kg | ETHIOPIAN GREEN COFFEE NATURAL SIDAMA G1 Echoes of the Peak EPN03 CROP YEAR 2025
+    idx  17038 |   540.0587 |     63.00 kg | WASHED SIDAMA HONEY HAMASHO GRADE 1 CROP YEAR 2024/2025 TST-BB-0029-2025, WASHED
+    idx  18500 |   533.5714 |      7.00 kg | ETHIOPIA NATURAL SIDAMA G1
+
+  Bottom 10 lowest price_usd_kg:
+    idx   2596 |     0.3098 | 40,000.00 kg | COFFEE HUSK (0039 , 0040 ,0041 & 0042 )
+    idx   6619 |     0.3193 | 20,000.00 kg | COFFEE HUSK (CERT No.0047 & 0048 )
+    idx  13143 |     0.4017 | 38,880.00 kg | GREEN COFFEE ETHIOPIA ARABICA LEKEMPTI GRADE 4
+    idx   1661 |     0.4096 |    343.00 kg | COFFEE HUSKS ( )
+    idx   3232 |     0.4152 |  1,568.00 kg | COFFEE HUSKS ( )
+    idx   6498 |     0.4482 |      4.75 kg | ROASTED COFFEE ( )
+    idx  22231 |     0.4800 |  1,250.00 kg | Hashara
+    idx  22780 |     0.5600 |      5.00 kg | buna kirfit/coffee husk
+    idx  18532 |     0.5616 | 182,700.00 kg | COFFEE, NOT ROASTED OR DECAFFEINATED ETHIOPIAN ARABICA COFFEE LEKEMPTI GRADE UG
+    idx   4048 |     0.5907 | 38,000.00 kg | PET FLAKES ( )
+
+------------------------------------------------------------------------------
+9. LOG PRICE CLIPPING
+------------------------------------------------------------------------------
+  log_price 1st pct  : 1.145976  (price_usd_kg = 3.1455)
+  log_price 99th pct : 3.657631  (price_usd_kg = 38.7694)
+  log_price_clip = log_price clipped to [1.145976, 3.657631]; original log_price retained.
+
+------------------------------------------------------------------------------
+10. QUANTITY FEATURES
+------------------------------------------------------------------------------
+  net_wt_kg min / median / max : 1.00 / 19,440.00 / 646,600.00
+  is_small_lot (<5,000 kg)     : 3,894
+  is_container (>=19,200 kg)   : 20,362
+  rows matching neither        : 4,273
+
+------------------------------------------------------------------------------
+11. ROW-LEVEL LOG SUMMARY
+------------------------------------------------------------------------------
+  KEPT      16,371
+  FLAGGED   12,158
+  DROPPED        0
+  TOTAL     28,529
+
+  flag totals (overlapping):
+    near_duplicate           6,538
+    no_origin_detected       3,943
+    exact_duplicate          2,401
+    grade_missing            1,741
+    price_outlier_high       1,193
+    process_conflict           985
+    price_extreme_high         577
+    roasted_retail             371
+    price_outlier_low            0
+
+------------------------------------------------------------------------------
+12. ASSUMPTIONS & JUDGMENT CALLS
+------------------------------------------------------------------------------
+  A1. Brand whitespace normalization
+      3,764 brand values contained embedded CR/LF/tab characters. All whitespace runs were
+      collapsed to a single space so every record stays on one physical CSV line and string
+      comparisons (duplicate detection) behave consistently. Text content is otherwise
+      unchanged.
+
+  A2. is_washed must exclude 'UNWASHED'
+      The specified rule 'contains WASHED' is a substring trap: 'UNWASHED' contains 'WASHED'.
+      Applied literally it labeled 13,620 unwashed shipments as washed and produced 13,620
+      process_conflict rows (every unwashed row) instead of real inconsistencies. Implementation
+      removes 'UN[\s-]*WASHED' tokens first, then searches for 'WASHED'. Result: 8,712 washed,
+      985 genuine mixed-lot conflicts.
+
+  A3. is_roasted excludes 'NOT ROASTED'
+      2,184 rows carry the export declaration 'COFFEE, NOT ROASTED OR DECAFFEINATED', which is
+      green coffee, not retail roast. The literal rule flags them as roasted. Implemented
+      negation-aware: 2,555 literal matches minus 2,184 negated = 371 true retail/roasted rows.
+      Please confirm the downstream exclusion rule uses the negation-aware flag.
+
+  A4. Grade regex gains a separator after GRADE
+      The specified pattern (?:G(?:R)?\s*[-./]?\s*|GRADE\s*)([1-5])\b cannot match 'GRADE-1',
+      'GRADE. 1' or 'GRADE/2' because the GRADE branch has no optional separator, silently
+      losing 'GRADE-1' style rows. Added [-./]? to the GRADE branch: matched rows rose 24,709 ->
+      25,309.
+
+  A5. Grade = first mention
+      2,419 rows describe multiple lots with different grades (e.g. 'GRADE-1 AND GRADE-3'). The
+      first match in the string is taken as the row grade; the row is a multi-lot shipment, so
+      any single grade is a summary, not a fact. Rows that state a 1-5 grade AND 'UG' take the
+      numeric grade (67 rows).
+
+  A6. cert_count counts DISTINCT 3-4 digit tokens
+      Counted as len(set(re.findall(r'\b\d{3,4}\b'))) per 'number of distinct numeric tokens'.
+      Ranges are not expanded ('0001-0004' -> 2). Caveat: year tokens (3,793 rows) and gram
+      weights such as '250G/500G' (686 rows) also match the pattern and inflate the count.
+
+  A7. Duplicate flags mark every group member
+      is_exact_duplicate / is_near_duplicate are 1 for all rows in a duplicate group
+      (keep=False) so both sides are auditable. The row log reports the number of removable
+      copies (keep='first') separately.
+
+  A8. Near-duplicate key is stricter than the letter of the spec
+      Cert tokens were stripped and then all punctuation removed before comparison; stripping
+      digits alone leaves 'CERT NO.' vs 'CERT NO' differences and misses obvious duplicates.
+      Group size rose 5,834 -> 6,538 rows.
+
+  A9. ass_date written as ISO (YYYY-MM-DD)
+      Dates are parsed day-first from DD/MM/YYYY, then serialized as ISO so the file is
+      unambiguous for downstream tooling. month / day_of_week / day_of_month are derived from
+      the parsed datetime.
+
+  A10. grade stored as nullable integer
+      grade is Int64 so CSV shows 1..6 and an empty cell (not '1.0'), keeping it usable as an
+      ordinal target while preserving 'missing' semantics via grade_missing.
+
+  A11. One row has no ETB value
+      Original row 27657 ('COFFEE: UNWASHED KOCHERE G/1') has a blank CIF/FOB Value (ETB). ETB
+      is not a drop criterion in STEP 4, so the row is kept and price_etb_kg is empty for it.
+
+  A12. Destination: only the five specified mappings applied
+      Title-casing plus the 5 requested mappings. Other non-standard names (Russian Federation,
+      Viet Nam, Iran Islamic Republic of, Macau, Swaziland, Kazakstan, ...) were deliberately
+      left untouched and listed for the data owner rather than guessed.
+
+  A13. STEP 4 dropped zero rows
+      All 28,529 rows have a parseable date, positive USD value and positive net weight, and a
+      non-empty brand, so no row met a drop criterion. Row-level quality problems are therefore
+      handled by flags, not deletion.
+
+------------------------------------------------------------------------------
+13. UNRESOLVED ISSUES / QUESTIONS FOR THE DATA OWNER
+------------------------------------------------------------------------------
+  Q1. By-products and non-coffee goods are in the export records
+      15 rows mention COFFEE HUSK (some are CASCARA, a legitimate husk product priced like
+      coffee), 1 row 'PET FLAKES' (0.59 USD/kg) and 1 row 'HASHARA' (local husk term, 0.48
+      USD/kg). STEP 4 provides no drop reason for them, so they are kept. Critically, the IQR
+      rule does NOT catch them: see section 8 (the low fence sits below the observed minimum
+      price), so 6 by-product rows sit 9-20x below the median price with no flag at all.
+      Recommend an explicit non-green-coffee exclusion list before modelling rather than relying
+      on the price outlier flags.
+
+  Q2. Auction / micro-lot prices span three orders of magnitude
+      Max price_usd_kg is 1,459.61 on a 3.3 kg auction lot vs a 0.31 minimum. 387 rows are under
+      100 kg. These are genuine speciality lots but will dominate an unlogged price target;
+      log_price_clip is provided for that reason.
+
+  Q3. A row labelled green coffee is priced at by-product level
+      Row 13143 ('GREEN COFFEE ETHIOPIA ARABICA LEKEMPTI GRADE 4', 38,880 kg) clears at 0.4017
+      USD/kg -- about 17x below the median and in the same band as the husk rows. Either the
+      value, the weight or the product description is wrong. It sits in the bottom-10 price list
+      in section 8; worth verifying before it is treated as a genuine green-coffee price point.
+
+  Q4. Mixed-process, multi-origin shipments
+      985 rows state both washed and unwashed (mixed consignments) and 2,419 rows name several
+      grades. Process/origin/grade features are therefore shipment-level summaries for these
+      rows, not single-lot attributes.
+
+  Q5. 1,741 rows still have no grade
+      After numeric extraction plus the UG/under-grade fallback, 1,741 kept rows state no grade
+      at all (e.g. 'WASHED COFFEE', 'ROASTED AND GROUNDED COFFEE'). grade_missing marks them.
+      Whether these are genuinely ungraded lots or just terse brand strings cannot be determined
+      from this file.
+
+  Q6. Generic brand strings carry almost no signal
+      Some rows are literally 'COFFEE ( )', 'WASHED COFFEE' or similar: no origin, no process,
+      no grade. They are kept (STEP 4 allows no drop reason) but will contribute n_origins == 0
+      and grade_missing == 1. Should such rows be excluded from the modelling set?
+
+  Q7. 3,943 rows have n_origins == 0
+      13.82% of rows match none of the 19 specified origin patterns. Section 4 shows that a
+      large part of this is spelling variation the dictionary does not cover
+      (DJIMMA/DIJMAH/DJIMA, LEKEMET, YIRGACHFFEE/YIGRACHEFFEE/YERGACHEFFE) plus genuine sub-
+      origins outside the list (ARICHA, GEDEO, HAMBELA, SHAKISO, KERAMO, BOMBE). Decision
+      needed: extend the dictionary or accept the gap?
+
+  Q8. price_outlier_low flags NOTHING -- the left tail is not covered
+      The specified Q1 - 1.5*IQR fence lies BELOW the observed minimum price_usd_kg, so no row
+      can satisfy it: price_outlier_low is 0 for all 28,529 rows. This is a correct application
+      of the rule, not a bug, but it means the cheap by-product rows (husk/pet flakes, 0.31-0.59
+      USD/kg against a 6.79 median) are not flagged as low outliers. Options: apply the IQR rule
+      in log space, use a domain floor (e.g. price_usd_kg < 2), or handle by-products
+      explicitly. Same question applies to price_outlier_high, which fires on only the upper
+      tail.
+
+  Q9. Duplicate copy counts are large
+      1,348 exact removable copies and 4,039 near-duplicate copies exist. Many are separate
+      certificates for the same shipment (different CERT NO.), which may be legitimate repeat
+      shipments or genuine duplicates. Not resolved here because STEP 4 forbids dropping them.
+
+  Q10. No unit-of-measure or currency check possible
+      The file provides ETB and USD columns without an exchange-rate column, so ETB/USD
+      consistency cannot be validated. Should an implied-FX outlier flag be added?
+
+==============================================================================
+END OF REPORT
+==============================================================================

@@ -1,0 +1,468 @@
+
+==============================================================================
+PREPARE MODEL-READY -- missing-data handling
+==============================================================================
+  inputs are opened read-only; no model is fitted; nothing is imputed
+
+==============================================================================
+STEP 0 -- LOAD & ASSERT INPUTS
+==============================================================================
+
+inputs
+------------------------------------------------------------------------------
+   present  data/processed/features_coffee.csv (7,077,608 bytes)
+   present  data/processed/fold_assignments.csv (516,432 bytes)
+   present  data/processed/split_assignments.csv (514,800 bytes)
+   present  docs/feature_manifest.md (14,606 bytes)
+   present  outputs/reports/feature_engineering_report.txt (28,442 bytes)
+  features_coffee.csv : 27,664 rows x 28 cols
+  fold_assignments.csv: 27,664 rows x 4 cols
+  month / day_of_week read with dtype=str: declared native-categorical in the
+  manifest, but a plain read coerces them to int (see STEP 7 round-trip note).
+
+data/processed/split_assignments.csv
+------------------------------------------------------------------------------
+  loaded from disk: 27,664 rows x 3 cols
+  PROVENANCE: this file carries 'derived_from_fold', so it was written by an
+  earlier run of this script, NOT handed over by the data owner:
+    role = HOLDOUT_FOLD5 where fold_id == 4, else TRAIN_CV
+  Treat it as a stated assumption to confirm, not as a verified input.
+  PASS  the on-disk split still matches the fold-4 holdout rule
+  PASS  split_assignments has original_row_index and role
+  PASS  split_assignments has one row per row (unique key)
+
+row alignment on original_row_index
+------------------------------------------------------------------------------
+  PASS  row counts equal across the three files
+  PASS  every feature row found exactly one fold row
+  PASS  every feature row found exactly one role
+  PASS  feature order preserved (keys align positionally)
+
+assignment domains
+------------------------------------------------------------------------------
+  fold_id values : [0, 1, 2, 3, 4]
+  role values    : ['HOLDOUT_FOLD5', 'TRAIN_CV']
+  PASS  fold_id subset of {0,1,2,3,4}
+  PASS  role subset of {TRAIN_CV, HOLDOUT_FOLD5}
+  PASS  both roles present
+
+  TRAIN_CV destinations     : 82
+  HOLDOUT_FOLD5 destinations: 21
+  destinations in both      : 0
+  PASS  holdout is destination-disjoint from TRAIN_CV
+
+counts
+------------------------------------------------------------------------------
+  n_rows : 27,664
+  n_cols : 28
+  roles  : HOLDOUT_FOLD5=5,532 (20.00%), TRAIN_CV=22,132 (80.00%)
+  folds  : 0=5,533 (20.00%), 1=5,533 (20.00%), 2=5,533 (20.00%), 3=5,533 (20.00%), 4=5,532 (20.00%)
+
+==============================================================================
+STEP 1 -- RULE 1: origin_single = NONE IS A VALID CATEGORY
+==============================================================================
+
+column check
+------------------------------------------------------------------------------
+  PASS  origin_single exists
+  PASS  origin_single is string/categorical
+  dtype: str | levels: 21
+
+NONE count
+------------------------------------------------------------------------------
+  origin_single == 'NONE' : 3,451 rows (12.47%)
+  rows with a known origin: 24,213 (87.53%)
+
+  the brief expects ~3,559. That figure is the FULL REGISTER count (28,529 rows);
+  this matrix is the deduped universe (27,664 rows), so the NONE population shrinks
+  by the NONE rows that were collapsed as true duplicate copies. Reconciled below.
+
+reconciliation: recompute origins from the raw brand text
+------------------------------------------------------------------------------
+  cleaned_coffee.csv            : 28,529 rows
+  recomputed n_origins == 0     : 3,559 (12.48%)
+  feature_engineering_report    : 3,559 (its STEP 0 'AFTER' figure)
+  PASS  recomputed register NONE count == feature_engineering_report (3,559)
+  of those, the ones inside the universe (not collapsed): 3,451
+  NONE rows removed by dedup    : 108 of the 865 collapsed copies
+  PASS  recomputed NONE count equals the shipped origin_single NONE count
+  full label agreement (19 origins + BLEND + NONE): 100.00%
+  PASS  origin_single reproduced exactly from the raw text (no imputation)
+
+no imputation, no backfill, no drop
+------------------------------------------------------------------------------
+  action taken on NONE rows : none. They stay in the matrix as the literal 'NONE'.
+  'NONE' means 'the register states no origin', not 'unknown and fillable'.
+
+per-fold NONE share
+------------------------------------------------------------------------------
+  fold     rows     NONE    share
+     0    5,533      567   10.25%
+     1    5,533      656   11.86%
+     2    5,533      717   12.96%
+     3    5,533      496    8.96%
+     4    5,532    1,015   18.35%
+        no fold exceeds the 20% NONE-share limit (spread 8.96-18.35%)
+  PASS  no fold exceeds the NONE-share limit
+
+per-role NONE share
+------------------------------------------------------------------------------
+  TRAIN_CV        22,132 rows  NONE  2,436  share  11.01%
+  HOLDOUT_FOLD5    5,532 rows  NONE  1,015  share  18.35%
+  holdout - train = +7.34 pp (limit 10 pp)
+  HOLDOUT_NONE_SKEW: NO
+  PASS  holdout NONE share is not skewed against train
+
+5 most common brands among NONE rows (evidence they are boilerplate)
+------------------------------------------------------------------------------
+  1.   136 rows  ETHIOPIAN COFFEE NATURAL DRY GODERE U.G
+  2.   100 rows  COFFEE UNWASHED JIMMA G/5
+  3.    46 rows  COFFEE, NOT ROASTED OR DECAFFEINATED
+  4.    30 rows  UNWASHED JIMMA COFFEE G-5
+  5.    30 rows  Unwashed Jimma Grade 5, COFFEE
+
+==============================================================================
+STEP 2 -- RULE 2: grade_missing IS A SENTINEL, NOT A NUMERIC -1
+==============================================================================
+
+count the sentinel before touching anything
+------------------------------------------------------------------------------
+  grade_numeric == -1          : 1,711 rows (6.18%)
+  grade_numeric in 1..6        : 25,953 rows (93.82%)
+  anything else                : 0 rows
+  PASS  every row is either a sentinel -1 or a valid grade 1..6
+  PASS  grade_numeric contains no value outside {-1,1,2,3,4,5,6}
+
+  why the sentinel matters here:
+    grade 5 median 4.66 USD/kg, grade 6 median 4.89 USD/kg
+    a raw -1 would sort BELOW grade 1 (9.97 USD/kg), so a monotone-increase
+    constraint would read 'missing' as the cheapest, i.e. the most valuable, coffee in the file.
+
+SIGN ALERT: does +1 agree with the data?
+------------------------------------------------------------------------------
+  Spearman(grade, log_price) row-level : -0.816 over 25,953 graded rows
+  Spearman(grade, median  log_price)   : -0.943 over the 6 grade levels
+  
+  grade 1 is the TOP grade and prices FALL as the grade number rises, so a
+  monotone_direction of +1 (prediction rising with grade_valid_numeric) is the
+  WRONG SIGN for log_price: applied literally it forces the model to predict dearer
+  coffee for worse grades and flattens the strongest feature in the file (eta^2=0.442).
+  +1 is still what the agreed artifact specifies, so it is written as agreed; the
+  correction belongs to modeling: use -1 on log_price, or reverse-code the column as
+  (7 - grade) and keep +1. Recorded as GRADE_MONOTONE_SIGN in the report and in
+  Section B.1 of missing_data_handling.md.
+  FLAG  GRADE_MONOTONE_SIGN: +1 is increasing in grade number, decreasing in price
+
+build grade_cat (7-level categorical string) and grade_valid_numeric (float, NaN on missing)
+------------------------------------------------------------------------------
+  grade_cat levels : '1'=6,167, '2'=6,181, '3'=1,220, '4'=5,726, '5'=5,244, '6'=1,415, 'MISSING'=1,711
+  grade_valid_numeric: 1,711 NaN, 25,953 finite
+  grade_valid_numeric range: 1.0 .. 6.0
+
+assertions
+------------------------------------------------------------------------------
+  PASS  grade_cat cardinality == 7
+  PASS  grade_cat set == {'1'..'6','MISSING'}
+  PASS  grade_valid_numeric is NaN exactly where grade_cat == 'MISSING'
+  PASS  grade_valid_numeric values subset of {1,2,3,4,5,6}
+  PASS  grade_valid_numeric contains no -1
+  PASS  grade_valid_numeric min == 1.0
+  PASS  grade_valid_numeric max == 6.0
+  PASS  no grade value was imputed (valid count unchanged)
+
+grade_numeric is DELETED, not overwritten
+------------------------------------------------------------------------------
+  grade_numeric leaves the output entirely. Keeping it next to grade_valid_numeric
+  invites the exact bug this rule exists to prevent: someone points a monotone
+  constraint at the integer column and -1 silently becomes 'cheapest'.
+  grade_missing stays as a QA/control flag only (audit eta^2 = 0.001).
+
+data/processed/grade_monotone_map.csv
+------------------------------------------------------------------------------
+  column,order_index,monotone_direction,note
+  grade_valid_numeric,0,+1,+1 = increasing in GRADE NUMBER, which is DECREASING in price (Spearman -0.816); for log_price apply -1 or use (7-grade)
+  written: data/processed/grade_monotone_map.csv (1 data row; documentation artifact, carries no data)
+  Only grade_valid_numeric receives +1. NaN rows are excluded from the monotone
+  ordering by the learner, which is exactly why the NaN encoding is required.
+  The 4th column is an addition on top of the agreed 3-column schema: without it the
+  file states a direction that the data contradicts, and a reader would have to open
+  the markdown to find out. The three agreed columns are unchanged.
+  PASS  grade_monotone_map.csv written with exactly one row
+  PASS  monotone map names grade_valid_numeric
+  PASS  monotone map direction is +1
+  PASS  monotone map carries the sign warning
+
+==============================================================================
+STEP 3 -- RULE 3: NO IMPUTATION OF ORIGIN, GRADE OR DESTINATION
+==============================================================================
+
+full column inventory of data/processed/features_coffee.csv (27,664 rows)
+------------------------------------------------------------------------------
+  column                             dtype        nulls   levels  disposition
+  original_row_index                 int64            0   27,664  key - join back to cleaning_log / audit_log
+  brand_raw                          str              0   16,527  DROPPED - free text; it embeds the very tokens the origin and cert features parse
+  destination_raw                    str              0      103  kept, no imputation - 103 levels, encoded per fold in modeling
+  price_usd_kg                       float64          0   16,600  target back-transform - never a predictor
+  log_price                          float64          0   16,517  primary target
+  log_price_clip                     float64          0   16,063  DROPPED - training-only robustness variant, not shipped to the model
+  grade_numeric                      int64            0        7  REPLACED by grade_cat + grade_valid_numeric (the -1 sentinel is a footgun)
+  grade_missing                      int64            0        2  QA flag kept as control
+  origin_single                      str              0       21  kept, 'NONE' retained as a literal category
+  origin_grade                       str              0       73  kept, sparse cells already pooled into OTHER at feature engineering
+  blend_indicator                    int64            0        2  kept as-is
+  process_label                      str              0        6  kept, MIXED/UNKNOWN are real categories
+  qty_bucket                         str              0        3  kept as-is
+  qty_log                            float64          0    3,039  kept raw - scaled inside the fold
+  qty_process                        str              0       18  kept as-is
+  blend_yirgacheffe_guji             int64            0        2  kept
+  blend_yirgacheffe_sidamo           int64            0        2  kept
+  blend_sidamo_guji                  int64            0        2  kept
+  blend_yirgacheffe_sidamo_guji      int64            0        2  kept
+  dest_te_fold0_EXAMPLE              float64          0       84  EXAMPLE ONLY - modeling must ignore and recompute per fold
+  destination_tier_fold0_EXAMPLE     str              0        3  DROPPED - a tier column must be refitted per fold
+  cert_count                         int64            0       14  kept as control - scaled inside the fold
+  is_organic                         int64            0        2  control flag
+  is_roasted                         int64            0        2  control flag
+  is_peaberry                        int64            0        2  control flag
+  is_gesha_flag                      int64            0        2  control flag
+  month                              str              0       12  kept as string category
+  day_of_week                        str              0        7  kept as string category
+
+carried verbatim: snapshot taken for the positional comparison in STEP 6
+------------------------------------------------------------------------------
+  18 columns are carried with no transformation at all; STEP 6 compares
+  the saved matrix against this snapshot value by value, so any imputation, rounding or
+  re-fill shows up as a mismatch rather than as a plausible-looking number.
+  PASS  origin_single is present and has no null/blank
+  PASS  destination_raw is present and has no null/blank
+  PASS  origin_grade is present and has no null/blank
+
+origin_single value domain
+------------------------------------------------------------------------------
+  observed levels (21): ['BLEND', 'NONE', 'arbegona', 'bale', 'bench_maji', 'djimmah', 'gemadro', 'gesha', 'guji', 'harar', 'kaffa', 'kochere', 'lekempti', 'limu', 'nekemte', 'sheka', 'sidamo', 'tepi', 'west_arsi', 'wolaita', 'yirgacheffe']
+  allowed  levels (22): 19 dictionary origins + BLEND + NONE + OTHER
+  PASS  every origin_single value is a dictionary origin, BLEND, NONE or OTHER
+  PASS  no origin_single value looks imputed (no 'UNKNOWN', 'NA', '-', 'nan' marker)
+
+  verdict: origin_single was reproduced 100% from the raw brand text in STEP 1, so
+  the column is a parse result, not an inference. Nothing was filled from another
+  column, from a most-frequent heuristic, or by fuzzy matching.
+
+grade_cat domain
+------------------------------------------------------------------------------
+  PASS  grade_cat values subset of {'1'..'6','MISSING'}
+  PASS  no 'MISSING' was filled with a grade
+  'MISSING' rows: 1,711 -- identical to the -1 count, so not one sentinel
+  was replaced by a guessed grade.
+
+destination_raw domain
+------------------------------------------------------------------------------
+  levels: 103 | nulls: 0 | blank strings: 0
+  PASS  destination_raw has no null and no blank
+  PASS  destination_raw has no 'UNKNOWN' marker to preserve
+
+  Every destination cell was already populated in the source register, so there was
+  nothing to impute. No most-frequent fill was applied and no row was dropped.
+
+target-derived columns must not ship as features
+------------------------------------------------------------------------------
+  PASS  destination_target_enc absent (must be refit per fold in modeling)
+  PASS  destination_tier absent (must be refit per fold in modeling)
+  PASS  destination_tier_fold0_EXAMPLE excluded from the model-ready output
+  PASS  dest_te_fold0_EXAMPLE kept and labelled EXAMPLE
+
+  dest_te_fold0_EXAMPLE is honest for fold 0 only; its name says EXAMPLE, and the
+  markdown flags it as ignore-and-recompute. destination_tier_fold0_EXAMPLE is
+  dropped outright: a tier column that is only valid for one fold is a leak waiting
+  to happen if someone forgets which fold it belongs to.
+
+==============================================================================
+STEP 4 -- RULE 4: SPARSE CELLS ARE POOLED, NOT REPLACED
+==============================================================================
+
+origin_grade
+------------------------------------------------------------------------------
+  cardinality            : 73
+  OTHER rows             : 503 (1.82%)
+  smallest non-OTHER cell: 30 rows
+  largest cell           : 2,382 rows (sidamo_4)
+  cells under the 30-row floor: 0 (by construction 0, apart from OTHER)
+  PASS  origin_grade OTHER share < 15%
+
+  origin_grade was already built with a 30-row floor at feature engineering, so pooling
+  happened there, not here. Re-bucketing it now would silently change a justified feature.
+
+destination_raw
+------------------------------------------------------------------------------
+  cardinality : 103
+  destinations under 30 rows: 57 (376 rows)
+  destinations under 10 rows: 44 (143 rows)
+
+  NOT one-hot encoded here (103 levels would add 103 mostly-empty columns).
+  NOT imputed. Pooling is deferred to modeling as fold-safe target encoding with
+  smoothing k=10: te(level) = (sum_y + k*mean_y) / (count + k), fit on the
+  training fold only, unseen destinations falling back to the training-fold mean.
+
+qty_process -- a sparsity honest note
+------------------------------------------------------------------------------
+  cardinality: 18 | cells under 30 rows: 4
+    MEDIUM|HONEY                  16 rows
+    CONTAINER|ANAEROBIC            9 rows
+    CONTAINER|HONEY                7 rows
+    MEDIUM|ANAEROBIC               4 rows
+
+  These 4 thin cells are kept as categories (no fill, no merge). A native
+  categorical learner will smooth them internally; a one-hot learner will fit noise on
+  them. This is stated so nobody is surprised later, not changed here.
+
+  Sparse cells are pooled via bucketing (origin_grade OTHER) and smoothing
+  (destination target encoding). No cell was filled with a synthetic price.
+
+==============================================================================
+STEP 5 -- BUILD MODEL_READY OUTPUT
+==============================================================================
+
+assemble
+------------------------------------------------------------------------------
+  assembled 25 columns from the input matrix + the two new grade columns
+
+column set and order
+------------------------------------------------------------------------------
+  PASS  no required output column is missing
+  PASS  no undeclared output column
+  PASS  column order matches the agreed order
+  keys     ( 4): original_row_index, fold_id, fold_id_random, role
+  target   ( 2): log_price, price_usd_kg
+  features (18): origin_single, origin_grade, blend_indicator, grade_cat, grade_valid_numeric, grade_missing, process_label, qty_bucket, qty_process, qty_log, destination_raw, month, day_of_week, cert_count, is_organic, is_roasted, is_peaberry, is_gesha_flag
+  example  ( 1): dest_te_fold0_EXAMPLE
+
+dropped from the matrix (and why)
+------------------------------------------------------------------------------
+  brand_raw                     free text; embeds the tokens origin_single and cert_count parse
+  log_price_clip                training-only robustness variant, not a shipped predictor
+  destination_tier_fold0_EXAMPLE a tier column valid for fold 0 only - refit per fold
+  grade_numeric                 replaced by grade_cat + grade_valid_numeric (STEP 2)
+
+no-NaN check
+------------------------------------------------------------------------------
+  total NaN cells: 1,711
+  ... all of them in grade_valid_numeric: 1,711 (intentional)
+  PASS  0 NaN cells in every column except grade_valid_numeric
+  PASS  grade_valid_numeric NaN count == grade_cat 'MISSING' count
+
+fold / role propagation
+------------------------------------------------------------------------------
+  PASS  fold_id carried through untouched
+  PASS  role carried through untouched
+
+==============================================================================
+STEP 6 -- ASSERTIONS BEFORE SAVING
+==============================================================================
+
+shape and keys
+------------------------------------------------------------------------------
+  PASS  row count == features_coffee row count
+  PASS  keys unique
+  PASS  keys identical to the input, in the same order
+
+no NaN except the intentional grade sentinel
+------------------------------------------------------------------------------
+  PASS  no NaN anywhere except grade_valid_numeric
+
+declared categorical encodings survived the build
+------------------------------------------------------------------------------
+  PASS  grade_cat is text, not re-typed numeric
+  PASS  month is text, not re-typed numeric
+  PASS  day_of_week is text, not re-typed numeric
+  PASS  month levels are the 12 calendar months as text
+  PASS  day_of_week levels are the 7 weekdays as text
+
+grade encoding
+------------------------------------------------------------------------------
+  PASS  grade_cat cardinality == 7
+  PASS  grade_cat set == {'1','2','3','4','5','6','MISSING'}
+  PASS  grade_valid_numeric min == 1.0
+  PASS  grade_valid_numeric max == 6.0
+  PASS  grade_valid_numeric contains no -1
+  PASS  grade_valid_numeric contains no 0
+  PASS  grade_valid_numeric NaN count == grade_cat MISSING count
+  PASS  grade_numeric is gone from the output
+
+no imputation: positional equality against the input snapshot
+------------------------------------------------------------------------------
+  PASS  origin_single identical to input row-for-row
+  PASS  origin_grade identical to input row-for-row
+  PASS  destination_raw identical to input row-for-row
+  PASS  process_label identical to input row-for-row
+  PASS  qty_bucket identical to input row-for-row
+  PASS  qty_process identical to input row-for-row
+  PASS  month identical to input row-for-row
+  PASS  day_of_week identical to input row-for-row
+  PASS  blend_indicator identical to input row-for-row
+  PASS  cert_count identical to input row-for-row
+  PASS  is_organic identical to input row-for-row
+  PASS  is_roasted identical to input row-for-row
+  PASS  is_peaberry identical to input row-for-row
+  PASS  is_gesha_flag identical to input row-for-row
+  PASS  qty_log identical to input row-for-row
+  PASS  log_price identical to input row-for-row
+  PASS  price_usd_kg identical to input row-for-row
+  PASS  dest_te_fold0_EXAMPLE identical to input row-for-row
+  PASS  origin_single NONE count matches STEP 1
+  PASS  destination_raw cardinality unchanged
+
+example column
+------------------------------------------------------------------------------
+  PASS  dest_te_fold0_EXAMPLE present and finite
+  PASS  no unfold-safe destination encoder shipped
+  PASS  destination_tier_fold0_EXAMPLE not shipped
+  dest_te_fold0_EXAMPLE is labelled EXAMPLE in its name and flagged as
+  ignore-and-recompute in missing_data_handling.md section C.
+
+side artifacts
+------------------------------------------------------------------------------
+  PASS  grade_monotone_map.csv exists
+  PASS  grade_monotone_map.csv has exactly one row
+  PASS  grade_monotone_map.csv names grade_valid_numeric with +1
+  PASS  monotone map keeps the three agreed columns, the note is additive
+  PASS  monotone map note survives the write (says DECREASING)
+  PASS  missing_data_handling.md contains ## Section A
+  PASS  missing_data_handling.md contains ## Section B
+  PASS  missing_data_handling.md contains ## Section C
+  PASS  missing_data_handling.md contains ## Section D
+
+==============================================================================
+STEP 7 -- VERIFY SAVED FILE & FINAL CHECKLIST
+==============================================================================
+
+round-trip verification (written to a .tmp name, promoted only if it verifies)
+------------------------------------------------------------------------------
+  PASS  saved file has the same shape
+  PASS  saved file keys identical
+  PASS  saved file has no NaN outside grade_valid_numeric
+  PASS  saved grade_cat still the 7 expected strings
+  read back with dtype=str for the label columns: a plain read coerces '1'..'6' to
+  integers because they look numeric. That is a CSV fact, not a defect - but modeling
+  must read grade_cat / month / day_of_week as strings or the levels get re-typed.
+  round-trip verified and promoted: data/processed/model_ready_coffee.csv.tmp -> data/processed/model_ready_coffee.csv
+  [x] data/processed/model_ready_coffee.csv   -- rows: 27,664, cols: 25, NaN cells (excluding grade_valid_numeric): 0
+  [x] outputs/reports/missing_data_handling.md -- sections A-D present
+  [x] outputs/reports/missing_data_report.txt  -- assertions, counts, flags
+  [x] data/processed/grade_monotone_map.csv   -- 1 row, grade_valid_numeric, +1
+  [x] origin_single == "NONE": 3,451 rows (12.47%)
+  [x] NONE share per fold: 0:10.25%  1:11.86%  2:12.96%  3:8.96%  4:18.35%
+  [x] NONE_IMBALANCE flags: 0 folds
+  [x] HOLDOUT_NONE_SKEW: NO (7.34 pp deviation)
+  [x] grade_cat == "MISSING": 1,711 rows (6.18%)
+  [x] grade_valid_numeric NaN count == MISSING count: YES
+  [x] grade_valid_numeric min/max: 1.0 / 6.0 (must be 1.0 / 6.0)
+  [x] Imputation performed on origin/grade/destination: NONE
+  [x] origin_grade OTHER share: 1.82% (must be < 15%)
+  [x] destination_raw cardinality: 103
+  [x] destination_tier shipped: NO (recompute per fold in modeling)
+  [!] GRADE_MONOTONE_SIGN: +1 vs measured Spearman -0.816 (row) / -0.943 (medians) -> for log_price use -1 or reverse-code as 7-grade
+  [!] split_assignments.csv: DERIVED (fold 4) - confirm the HOLDOUT_FOLD5 = fold_id 4 mapping
+
+flags raised by this run
+------------------------------------------------------------------------------
+  FLAG  GRADE_MONOTONE_SIGN

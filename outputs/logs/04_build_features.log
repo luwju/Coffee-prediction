@@ -1,0 +1,452 @@
+
+==============================================================================
+BUILD FEATURES -- Ethiopian coffee unit-value model
+==============================================================================
+  read-only input : cleaned_coffee.csv
+  no model is fitted, no row is synthesised
+  loaded data/processed/cleaned_coffee.csv: 28,529 rows x 54 columns
+
+==============================================================================
+STEP 0 -- ORIGIN DICTIONARY RECOVERY
+==============================================================================
+  stored n_origins column agrees with the sum of the 19 origin flags : PASS
+  n_origins == 0 BEFORE : 3,943 (13.82%)
+
+which literals fire, and what they add
+------------------------------------------------------------------------------
+  origin          before   after  gained  lost
+  djimmah          2,306   2,683    +377     0
+  yirgacheffe      4,526   4,552     +26     0
+  sidamo           7,683   7,683      +0     0
+  guji             4,388   4,388      +0     0
+  limu             1,884   1,884      +0     0
+  lekempti         2,740   2,743      +3     0
+  harar              487     487      +0     0
+  kaffa              280     280      +0     0
+  sheka              264     264      +0     0
+  bench_maji         532     532      +0     0
+  wolaita             12      12      +0     0
+  nekemte            791     791      +0     0
+  tepi               101     101      +0     0
+  gemadro             45      45      +0     0
+  west_arsi          165     165      +0     0
+  kochere            192     192      +0     0
+  gesha              340     340      +0     0
+  bale                89      89      +0     0
+  arbegona            39      39      +0     0
+
+per-literal contribution (every literal is quoted from cleaning_report.txt section 4)
+------------------------------------------------------------------------------
+  cleaning_report.txt lines 78-80 name these variants; nothing outside that list is used.
+  origin         literal           rows  0-origin    new
+  djimmah        DJIMMA           2,658       360    376
+  djimmah        DIJMAH               1         1      1
+  djimmah        DJIMA               22         0      0
+  yirgacheffe    YIRGACHFFEE          9         8      9
+  yirgacheffe    YIGRACHEFFEE         1         1      1
+  yirgacheffe    YERGACHEFFE         18        11     16
+  lekempti       LEKEMET              3         3      3
+  lekempti       LEKEMTI             31         0      0
+
+  n_origins == 0 AFTER  : 3,559 (12.48%)
+  rows recovered        : 384 of 3,943 (9.7%)
+
+recovered rows, by the origin that now matches
+------------------------------------------------------------------------------
+  djimmah           361
+  yirgacheffe        20
+  lekempti            3
+
+recovered rows  vs the cleaning_report's expectation
+------------------------------------------------------------------------------
+  family          claim (s4)   recovered  difference
+  djimmah                378         361         -17
+  lekempti                91           3         -88
+  yirgacheffe            128          20        -108
+
+  claim total 597 | actually recovered 384 | shortfall 213
+  The section-4 figures count rows whose brand merely *contains* a variant - DJIMMA appears
+  in 2,658 brands but only 360 of those had no origin - so they bound what a recovery pass
+  can add; they are not an equality, because a row already matched by another origin can no
+  longer be recovered. Applying the literals verbatim is all STEP 0 allows, so the shortfall
+  is reported here rather than closed by widening the regex.
+
+residual unmatched rows: 3,559
+------------------------------------------------------------------------------
+  spelling families still present in the residual (DIAGNOSTIC ONLY - no feature uses
+  these patterns; they exist so the data owner can see what is left to decide):
+  family                  rows   example
+  djimmah   JIMMAH          36   UNWASHED JIMMAH GRADE 5 COFFEE CROP 2021/2022 (CART NO.0010,0011
+  yirgach.  Y*GACH*        131   COFFEE UNWASHED YIGACHEFFE G / 3 (CERT NO 0456B )
+  lekempti  LEKEM*          88   LEKEMPT G4 NATURAL GREEN COFFEE ( )
+  sidamo    SIDAM*          43   COFFEE- 1600 BAGS ETHIOPIAN WASHED SIDAM UG (CERT NO.0654-0658 )
+  other place names        107   WASHED ARABICA ETHIOPIAANDERECHA GRADE 1 COFFEE (SERT NO.0059 07
+  no place name at all   3,157   (pure boilerplate: 'WASHED COFFEE ( )')
+
+  even if ALL families above were added, the residual would be ~3,157 rows (11.07%) - still above the 1,500-row limit.
+  => the gap is STRUCTURAL (the register simply does not state an origin for
+     11.1% of rows), not a missing regex.
+
+  10 examples for the data owner:
+    - ETHIOPIAN GREEN COFFEE CROP YEAR 2021-22 GRADE:2 WASHED (0001 )
+    - WASHED COFFEE ( )
+    - ROASTED AND GROUNDED COFFEE ( )
+    - WASHED ARABICA ETHIOPIAANDERECHA GRADE 1 COFFEE (SERT NO.0059 071-45475576---ET552---15-07-2022)
+    - ETHIOPIAN ARABICA WASHED COFFEE DUYENA GRADE 2 (CERT.NO. 0049 )
+    - UNWASHED JIMMAH GRADE 5 COFFEE CROP 2021/2022 (CART NO.0010,0011 0012,0013,0014,0015)
+    - COFFEE UNWASHED YIGACHEFFE G / 3 (CERT NO 0456B )
+    - COFFEE UNWASHED YIGACHEFFE G / 1 (CERT NO 0457B )
+    - WASHED YIRGACHEFFFEE COFFEE G-2 (CERT#0004 )
+    - NATURAL,Roasted & grind Coffee Whole Beans (1kg), type: Mkaboji, grade 4, (CERT. NO. 0127 )
+
+  *** RESIDUAL ORIGIN GAP: 3,559 rows still match no origin (limit 1,500). Proceeding with an explicit NONE level,
+      but the origin features are incomplete and the data owner must extend the
+      dictionary before origin is treated as a headline feature.
+
+==============================================================================
+STEP 1 -- DEDUP (true copies only; repeat transactions kept)
+==============================================================================
+
+grouping on the price-free key (brand-stripped + destination)
+------------------------------------------------------------------------------
+  groups with >1 row                    : 3,191
+  ... all rows share one price (COPY)   : 653 groups, 1,518 rows
+  ... price varies (REPEAT TRANSACTION) : 2,538 groups, 14,783 rows
+  audit STEP 5 cross-check              : 653 copy groups / 1,518 rows, 2,538 repeat groups / 14,783 rows -> MATCH
+
+collapsing each true-copy group to its first row
+------------------------------------------------------------------------------
+  rows before dedup : 28,529
+  copy groups       : 653
+  rows collapsed    : 865
+  rows after dedup  : 27,664
+  repeat-transaction groups retained : 2,538 (14,783 rows)
+
+collapsed group sizes
+------------------------------------------------------------------------------
+  group size  2 :  547 groups ->  547 copies removed
+  group size  3 :   55 groups ->  110 copies removed
+  group size  4 :   36 groups ->  108 copies removed
+  group size  5 :    4 groups ->   16 copies removed
+  group size  6 :    2 groups ->   10 copies removed
+  group size  7 :    3 groups ->   18 copies removed
+  group size  8 :    2 groups ->   14 copies removed
+  group size  9 :    1 groups ->    8 copies removed
+  group size 10 :    1 groups ->    9 copies removed
+  group size 11 :    1 groups ->   10 copies removed
+  group size 16 :    1 groups ->   15 copies removed
+
+  modeling universe : 27,664 rows
+
+==============================================================================
+STEP 2 -- TARGET
+==============================================================================
+  price_usd_kg == value_usd / net_wt_kg : max |diff| = 1.137e-13  PASS
+  log_price    == ln(price_usd_kg)      : max |diff| = 8.882e-16  PASS
+  log_price: mean 1.9305 | std 0.4841 | min -1.1717 | max 7.2859
+
+  PRIMARY target   : log_price = ln(value_usd / net_wt_kg).
+  TRAINING variant : log_price_clip (1st/99th percentile clip) is kept as a column and
+                     may be used for a robustness run only. It is NOT the primary target,
+                     because the clip hides exactly the by-product / micro-lot tails that
+                     the audit flagged as unresolved (low fence sits below the observed min).
+  Back-transform   : exp(prediction) to report MAE/MAPE in USD/kg.
+
+==============================================================================
+STEP 3 -- FEATURES (only what the audit justified)
+==============================================================================
+
+(A) core ordinal / categorical
+------------------------------------------------------------------------------
+  grade_numeric: levels [-1, 1, 2, 3, 4, 5, 6] | sentinel -1 = 1,711 rows
+  grade_missing agrees with the cleaned flag on 100.00% of rows
+
+origin_single / blend_indicator (expanded dictionary from STEP 0)
+------------------------------------------------------------------------------
+  origin_single cardinality: 21
+    sidamo           6,523 (23.58%)
+    NONE             3,451 (12.47%)
+    yirgacheffe      3,289 (11.89%)
+    guji             3,150 (11.39%)
+    lekempti         2,601 ( 9.40%)
+    djimmah          2,505 ( 9.06%)
+    BLEND            1,816 ( 6.56%)
+    limu             1,650 ( 5.96%)
+    nekemte            731 ( 2.64%)
+    harar              481 ( 1.74%)
+    bench_maji         444 ( 1.60%)
+    sheka              218 ( 0.79%)
+    kaffa              215 ( 0.78%)
+    gesha              161 ( 0.58%)
+    kochere            108 ( 0.39%)
+    tepi                98 ( 0.35%)
+    west_arsi           97 ( 0.35%)
+    bale                72 ( 0.26%)
+    gemadro             45 ( 0.16%)
+    wolaita              7 ( 0.03%)
+    arbegona             2 ( 0.01%)
+  n_origins after expansion: 0=3,451 1=22,397 2=1,397 3+=419
+
+origin_grade (min cell = 30 rows, else OTHER)
+------------------------------------------------------------------------------
+  labels before bucketing : 124
+  labels kept (>= 30)   : 72
+  OTHER bucket            : 503 rows (1.82%)
+  largest cells           : sidamo_4=2,382, sidamo_2=2,115, djimmah_5=1,896, guji_1=1,491, lekempti_5=1,440, yirgacheffe_1=1,398
+
+top_blend_onehot (>= 100 rows per combination)
+------------------------------------------------------------------------------
+  blend_yirgacheffe_guji               455 rows ( 1.6%)
+  blend_yirgacheffe_sidamo             253 rows ( 0.9%)
+  blend_sidamo_guji                    219 rows ( 0.8%)
+  blend_yirgacheffe_sidamo_guji        174 rows ( 0.6%)
+  distinct blend combinations: 140 across 1,816 blend rows
+  combinations clearing the 100-row floor: 4 of which the top 4 are one-hot
+  rank 5 is 'sidamo + limu' at 40 rows - UNDER the floor, so it is NOT one-hot (deliberate, not an oversight)
+  the 4 one-hots cover 1,101 of 1,816 blend rows (60.6%); the rest stay represented by origin_single=BLEND + blend_indicator
+
+(B) process
+------------------------------------------------------------------------------
+  6 levels (MIXED = process_conflict, UNKNOWN = no flag at all):
+    UNWASHED_NATURAL   n= 17,115  median   6.0627 USD/kg
+    WASHED             n=  7,505  median   7.9345 USD/kg
+    UNKNOWN            n=  1,942  median   7.3951 USD/kg
+    MIXED              n=    981  median   8.9314 USD/kg
+    ANAEROBIC          n=     66  median  22.1848 USD/kg
+    HONEY              n=     55  median  15.7600 USD/kg
+
+(C) quantity + qty x process
+------------------------------------------------------------------------------
+  qty_bucket agrees with is_small_lot / is_container flags: PASS
+    SMALL      n=  3,868  median  10.4732 USD/kg
+    MEDIUM     n=  4,184  median   8.3600 USD/kg
+    CONTAINER  n= 19,612  median   6.1729 USD/kg
+  qty_process cells: 18 of 18 possible
+
+(D) destination (built by the fold-safe transformers in STEP 4/5, not here)
+------------------------------------------------------------------------------
+  destination_raw : 103 levels, carried as a STRING key only
+  cells < 30 rows : 57 of 103 (376 rows) - why one-hot loses to a smoothed encoding
+  median price range across levels: 3.58 to 67.54 USD/kg
+  destination_target_enc and destination_tier are NOT built here: both embed the target,
+  so they are fitted inside each fold in STEP 5 and only a fold-0 EXAMPLE column ships.
+
+(E) controls / QA
+------------------------------------------------------------------------------
+  cert_count     mean=0.692 max=13 (noisy proxy: matches year tokens and gram weights)
+  is_organic     sum=    269  median price where 1 = 7.9692
+  is_roasted     sum=    371  median price where 1 = 11.8628
+  is_peaberry    sum=     24  median price where 1 = 9.3190
+  is_gesha_flag  sum=    312  median price where 1 = 9.4264
+
+(F) calendar (levels only - no lags, no rolling, no seasonality)
+------------------------------------------------------------------------------
+  month levels      : ['1', '10', '11', '12', '2', '3', '4', '5', '6', '7', '8', '9']
+  day_of_week levels: ['0', '1', '2', '3', '4', '5', '6'] (0=Mon)
+  eta^2 month = 0.038 as a 12-level partition (audit STEP 4)
+
+  feature columns built so far: 26 (keys + target + static features)
+
+==============================================================================
+STEP 4 -- ENCODING & FOLD-SAFE PIPELINE
+==============================================================================
+
+categoricals -> native categorical strings (NO one-hot in this step)
+------------------------------------------------------------------------------
+  column            cardinality   encoding
+  origin_single              21   string, native categorical handling downstream
+  origin_grade               73   string, native categorical handling downstream
+  process_label               6   string, native categorical handling downstream
+  qty_bucket                  3   string, native categorical handling downstream
+  qty_process                18   string, native categorical handling downstream
+  month                      12   string, native categorical handling downstream
+  day_of_week                 7   string, native categorical handling downstream
+
+  Stored as strings on purpose: a native-categorical booster consumes them directly,
+  whereas a one-hot here would add ~150 sparse columns and still lose the ordering
+  information inside origin_grade. One-hot encoding is therefore deferred to the
+  modeling step, which chooses per learner.
+
+fold-safe transformers (fit on the training fold only)
+------------------------------------------------------------------------------
+  destination_target_enc : FoldSafeTargetEncoder(smoothing=10)
+      te(level) = (sum_y_train + k * mean_y_train) / (count_train + k)
+      unseen level -> training-fold global mean. Fitted inside CV, NEVER on all rows.
+  destination_tier       : FoldSafeDestTier()
+      per-destination median of log_price on the TRAIN fold, ranked into 3 quantile
+      tiers (tier_low / tier_mid / tier_high); unseen destination -> modal tier.
+
+  Why k=10: with 103 levels and a long thin tail (57 destinations under 30 rows) an
+  unsmoothed cell mean is pure noise for the tail; k=10 shrinks it to the global mean.
+
+numeric features -> raw values (standardised inside the fold, not here)
+------------------------------------------------------------------------------
+  grade_numeric  mean=    2.8229 std=    1.8706 min=  -1.000 max=     6.000
+  qty_log        mean=    9.7681 std=    1.5041 min=   0.693 max=    13.379
+  cert_count     mean=    0.6923 std=    1.1256 min=   0.000 max=    13.000
+
+  Standardisation is a fold-safe operation only when its mean/std come from the training
+  fold, so it is left to the modeling step; shipping z-scores here would bake the test
+  set's statistics into the features.
+
+==============================================================================
+STEP 5 -- FOLD ASSIGNMENTS (GroupKFold by destination, after dedup)
+==============================================================================
+
+GroupKFold by destination
+------------------------------------------------------------------------------
+  fold     rows     pct  destinations  median price
+     0    5,533  20.00%            20        7.5773
+     1    5,533  20.00%            20        6.4233
+     2    5,533  20.00%            21        6.4233
+     3    5,533  20.00%            21        6.9287
+     4    5,532  20.00%            21        6.5313
+
+  destinations spanning more than one fold : 0 (PASS - none)
+  folds fully assigned                     : 27,664/27,664 (PASS)
+  row-count balance: min 5,532 / max 5,533
+  (near-equal sizes come from sklearn's greedy least-loaded assignment over 103 groups -
+   it is NOT evidence of a row-level split; the no-overlap check above is what proves grouping)
+
+random KFold (secondary column, for the leakage-gap diagnostic only)
+------------------------------------------------------------------------------
+  fold     rows  destinations
+     0     5533            78
+     1     5533            84
+     2     5533            74
+     3     5533            73
+     4     5532            80
+  Every destination appears in all 5 random folds by construction - that is exactly the
+  memorisation path the GroupKFold split closes.
+
+STEP 4 (cont.) -- fold-0 example encodings
+------------------------------------------------------------------------------
+  fitted on 22,131 training rows (folds 1-4), 83 destination levels seen
+  20 destination level(s) live only in fold 0, so they
+  fall back to the training-fold global mean there - that fallback is the honest behaviour,
+  not a bug, and it is why the max gap below is large.
+  example column honest for fold 0 only (5,533 rows); rows in folds 1-4 of
+  this column are IN-SAMPLE and must not be used for validation.
+  row-weighted mean |fold-0 encoding - naive full-data encoding| = 0.0510 log units (~5.2% in price)
+  worst single level                                     = 2.0943 log units (~712.0% in price) - a small market, not a systematic leak
+  -> that gap is the leakage a full-data encoding would inject; it is why the real
+     encoding is refitted per fold in modeling.
+  example tiers (equal in DESTINATION count, not row count): tier_mid=13,002, tier_low=7,970, tier_high=6,692
+
+  key naming: the spec's `row_index` is spelled `original_row_index` here (the same name
+  STEP 1 uses for the collapsed-copy log), so fold_assignments.csv joins to
+  features_coffee.csv 1:1 on that single integer column - no second index is invented.
+
+==============================================================================
+STEP 6 -- FEATURE MANIFEST
+==============================================================================
+  registered features      : 30 (15 used in model, 7 controls, rest keys/targets/QA)
+  shipped in the matrix    : 28 columns (27,664 rows); the 2 fold columns live in fold_assignments.csv
+  dropped candidates       : 5
+  deferred open questions   : 8 (6 block a feature)
+  manifest sections        : header, RESIDUAL ORIGIN GAP, feature table, monotone note, DROPPED, DEFERRED, encoding summary
+
+==============================================================================
+STEP 7 -- ASSERTIONS BEFORE SAVING
+==============================================================================
+
+row accounting
+------------------------------------------------------------------------------
+  PASS  deduped rows == raw logical - collapsed copies
+  PASS  features_coffee rows == deduped universe
+  PASS  no synthetic rows: unique original_row_index
+  PASS  original_row_index is a subset of 0..28528
+  PASS  collapsed rows are absent from the matrix
+
+required non-null columns
+------------------------------------------------------------------------------
+  PASS  no NaN/blank in grade_numeric
+  PASS  no NaN/blank in qty_log
+  PASS  no NaN/blank in destination_raw
+  PASS  no NaN/blank in month
+  PASS  no NaN/blank in day_of_week
+  PASS  finite log_price
+  PASS  finite price_usd_kg
+  PASS  finite dest_te_fold0_EXAMPLE
+  PASS  no NaN in any categorical column
+  PASS  no NaN anywhere in the matrix
+  PASS  grade_numeric within {-1..6}
+
+origin_grade OTHER bucket
+------------------------------------------------------------------------------
+  PASS  origin_grade OTHER < 15% of rows
+
+categorical cardinalities
+------------------------------------------------------------------------------
+        origin_single                      21 levels
+        origin_grade                       73 levels
+        process_label                       6 levels
+        qty_bucket                          3 levels
+        qty_process                        18 levels
+        month                              12 levels
+        day_of_week                         7 levels
+        destination_tier_fold0_EXAMPLE      3 levels
+  PASS  origin_single cardinality <= 22
+
+folds
+------------------------------------------------------------------------------
+  PASS  5 distinct folds
+  PASS  fold_assignments covers every row exactly once
+  PASS  fold row ids match the feature matrix exactly
+  PASS  no destination spans more than one fold
+  PASS  random KFold column present and complete
+
+manifest coverage
+------------------------------------------------------------------------------
+  PASS  no duplicate column name in the matrix
+  PASS  every column of features_coffee.csv is registered in the manifest
+  PASS  every registered feature has a justification
+  PASS  no declared column is missing from the matrix
+  PASS  no undeclared column in the matrix
+  PASS  manifest section: ## Monotone constraint note
+  PASS  manifest section: ## Features DROPPED
+  PASS  manifest section: ## Features DEFERRED
+  PASS  manifest section: ## Encoding and fold-safety summary
+
+==============================================================================
+STEP 8 -- FINAL CHECKLIST
+==============================================================================
+  [x] features_coffee.csv     -- rows: 27,664, cols: 28
+  [x] feature_manifest.md     -- features: 30 registered (28 shipped), dropped: 5, controls: 7
+  [x] fold_assignments.csv    -- 5 folds, no destination overlap: YES
+  [x] feature_engineering_report.txt
+  [x] Origin recovery: 3,943 -> 3,559 unmatched (recovered 384)
+  [x] Dedup: collapsed 865 true copies, kept 2,538 repeat transactions (14,783 rows)
+  [x] Origin_grade OTHER bucket: 1.8%
+  [!] RESIDUAL ORIGIN GAP: FLAGGED -- 3,559 rows still have no origin (limit 1,500); origin features are incomplete
+  [x] Open questions blocking features: 6
+
+collapsed duplicate index list (865 rows removed)
+------------------------------------------------------------------------------
+  kept_first  removed
+       15205  15206
+       15605  15606
+       26324  28449
+       19729  19732
+       10495  10496
+       13862  13870
+        7776  7783
+        9851  9861
+         273  274
+       22822  22924
+        5541  5542
+       12467  12469
+       16880  16900
+       27247  27248
+       28266  28268
+       21527  21529
+       20219  20224
+       28489  28503
+       24620  24621
+       10672  10673
+  ... 633 more groups (first 20 shown; the full set is
+      reproducible by re-running STEP 1, which asserts the group counts against the audit)
+
+  all removed original_row_index values: 5,13,27,68,69,77,115,228,229,274,323,337,473,474,475,515,643,649,650,681,742,799,812,813,870,891,902,904,972,1086,1147,1148,1169,1310,1487,1504,1670,1692,1853,1933,2291,2292,2377,2381,2425,2491,2509,2511,2513,2646,2686,2717,2815,2816,2817,2944,2980,3017,3052,3144,3146,3242,3246,3368,3416,3573,3574,3791,3826,3900,3902,3936,3943,4014,4059,4070,4075,4076,4241,4525,4556,4615,4678,4715,4843,4846,4881,4952,4988,4990,5009,5077,5154,5217,5219,5220,5242,5305,5420,5421,5422,5490,5497,5542,5584,5613,5668,5671,5676,5684,5784,5864,5866,5991,5992,6014,6111,6162,6190,6282,6697,6707,6708,6733,6997,7004,7013,7124,7184,7213,7276,7392,7399,7458,7535,7553,7611,7662,7748,7783,7891,7918,7955,7959,7968,7975,7984,8005,8012,8075,8203,8258,8291,8298,8300,8312,8337,8338,8404,8430,8436,8439,8542,8546,8584,8595,8652,8697,8705,8744,8762,8771,8793,8802,8806,8853,8893,8902,8918,8943,8951,8959,8971,8984,9090,9094,9096,9108,9189,9244,9299,9314,9319,9321,9358,9422,9425,9485,9559,9630,9674,9687,9691,9695,9705,9716,9718,9761,9773,9783,9800,9804,9845,9861,9869,9871,9874,9931,9964,10075,10090,10209,10227,10228,10489,10496,10507,10601,10651,10669,10673,10701,10852,10857,10858,10861,10898,10918,10940,10947,10966,11035,11092,11359,11448,11534,11561,11570,11618,11696,11749,11750,11865,11898,11966,11967,11989,12052,12053,12167,12182,12203,12222,12250,12290,12309,12331,12392,12457,12466,12469,12484,12525,12536,12538,12539,12559,12574,12578,12602,12606,12633,12653,12669,12700,12709,12768,12770,12780,12805,12830,12885,12895,12939,12940,12944,12951,13006,13019,13074,13092,13099,13104,13144,13195,13199,13225,13228,13264,13265,13314,13322,13353,13354,13355,13359,13395,13396,13397,13398,13419,13470,13498,13499,13533,13567,13580,13589,13595,13607,13640,13647,13757,13758,13870,13906,13925,13933,14041,14070,14088,14162,14181,14182,14222,14249,14271,14272,14300,14379,14428,14429,14467,14526,14546,14557,14564,14603,14624,14655,14657,14721,14723,14733,14756,14761,14858,14875,14902,14941,15002,15003,15004,15054,15074,15083,15102,15118,15119,15123,15124,15125,15126,15127,15128,15129,15130,15131,15206,15213,15384,15430,15464,15486,15494,15499,15551,15552,15553,15554,15606,15613,15633,15707,15719,15720,15721,15722,15723,15724,15725,15726,15727,15729,15730,15829,15841,15853,15854,15946,16002,16031,16107,16130,16140,16213,16227,16243,16266,16273,16280,16302,16326,16334,16361,16376,16404,16410,16418,16427,16428,16465,16476,16512,16585,16595,16659,16709,16714,16740,16825,16900,16947,16948,16998,17046,17057,17071,17072,17102,17117,17147,17203,17218,17252,17268,17294,17296,17332,17333,17357,17371,17374,17389,17478,17524,17553,17620,17734,17735,17753,17764,17767,17800,17809,17817,17871,17891,17911,17912,17913,17914,17937,17946,17952,17954,17975,17976,18033,18034,18064,18082,18180,18224,18258,18391,18412,18451,18470,18494,18560,18561,18639,18645,18651,18658,18663,18678,18689,18813,18858,18878,18890,18897,18931,18952,18967,19052,19088,19090,19091,19197,19200,19211,19213,19217,19230,19237,19240,19251,19280,19281,19287,19288,19290,19294,19308,19309,19316,19360,19373,19377,19402,19405,19408,19417,19418,19437,19439,19461,19509,19525,19535,19574,19591,19592,19594,19620,19625,19630,19634,19696,19732,19757,19759,19784,19847,19857,19884,19887,19948,19969,19977,19984,19998,20037,20096,20134,20172,20173,20215,20224,20226,20228,20251,20330,20412,20434,20435,20436,20441,20488,20489,20495,20519,20522,20564,20565,20566,20599,20604,20640,20669,20718,20719,20724,20726,20826,20853,20895,20897,20943,20950,20971,21045,21077,21096,21163,21215,21239,21275,21310,21346,21347,21386,21415,21439,21441,21442,21443,21452,21464,21528,21529,21536,21561,21590,21603,21615,21631,21632,21633,21636,21675,21709,21714,21716,21758,21792,21802,21811,21865,21866,21900,21901,21902,21903,21952,21954,21981,21987,22047,22051,22165,22193,22195,22205,22228,22250,22286,22326,22327,22359,22427,22464,22546,22569,22574,22577,22578,22599,22640,22754,22755,22776,22924,22952,23099,23113,23271,23273,23429,23618,23627,23628,23648,23669,23670,23702,23735,23845,23893,23912,23928,23951,23958,23961,23970,23971,23972,23986,24026,24030,24075,24163,24197,24239,24257,24261,24279,24308,24361,24381,24390,24431,24432,24433,24489,24494,24542,24560,24561,24602,24616,24621,24662,24697,24698,24699,24889,24928,24956,24959,24960,24961,25225,25329,25444,25464,25467,25566,25597,25598,25600,25726,25746,25779,25782,25784,25786,25815,25841,25856,25899,25900,25904,26005,26060,26061,26088,26147,26148,26216,26270,26276,26279,26292,26306,26307,26358,26380,26412,26436,26437,26441,26443,26446,26448,26479,26480,26511,26514,26620,26678,26711,26712,26779,26788,26901,26921,27006,27062,27146,27203,27248,27280,27281,27313,27314,27376,27383,27439,27452,27521,27626,27632,27656,27677,27681,27682,27684,27711,27752,27767,27801,27820,27829,27860,27863,27964,27965,28030,28120,28133,28165,28172,28173,28175,28177,28178,28179,28223,28258,28268,28277,28283,28333,28350,28366,28383,28449,28454,28459,28497,28503
+
+  wrote: data/processed/features_coffee.csv | docs/feature_manifest.md | data/processed/fold_assignments.csv | outputs/reports/feature_engineering_report.txt

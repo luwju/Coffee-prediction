@@ -1,0 +1,32 @@
+[ 1/16] cleaning/clean_coffee.py                  clean and parse the raw customs records
+        ok in 2s
+[ 2/16] cleaning/verify.py                        independently re-check the cleaned file against the raw file
+        ok in 2s
+[ 3/16] cleaning/audit_coffee.py                  integrity audit and the 11.3% noise floor
+        ok in 7s
+[ 4/16] features/build_features.py                features and GroupKFold-by-destination folds
+        ok in 4s
+[ 5/16] features/prepare_model_ready.py           missing-data rules, fold-4 holdout, model matrix
+        ok in 3s
+[ 6/16] models/train_models.py                  CatBoost / XGBoost / RandomForest / Ridge, CV + holdout
+        ok in 454s
+[ 7/16] models/audit_training_run.py            read-only audit of the training run
+        ok in 2s
+[ 8/16] models/make_figures.py                  thesis figures from the training outputs
+        FAILED (exit 1) after 3s -- last lines of c:\Users\caraw\Desktop\gech\SUBMIT_TO_ADVISOR\outputs\logs\08_make_figures.log:
+        |     return _read(filepath_or_buffer, kwds)
+        |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        |   File "C:\Users\caraw\AppData\Local\Programs\Python\Python311\Lib\site-packages\pandas\io\parsers\readers.py", line 300, in _read
+        |     parser = TextFileReader(filepath_or_buffer, **kwds)
+        |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        |   File "C:\Users\caraw\AppData\Local\Programs\Python\Python311\Lib\site-packages\pandas\io\parsers\readers.py", line 1645, in __init__
+        |     self._engine = self._make_engine(f, self.engine)
+        |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        |   File "C:\Users\caraw\AppData\Local\Programs\Python\Python311\Lib\site-packages\pandas\io\parsers\readers.py", line 1904, in _make_engine
+        |     self.handles = get_handle(
+        |                    ^^^^^^^^^^^
+        |   File "C:\Users\caraw\AppData\Local\Programs\Python\Python311\Lib\site-packages\pandas\io\common.py", line 930, in get_handle
+        |     handle = open(
+        |              ^^^^^
+        | FileNotFoundError: [Errno 2] No such file or directory: 'c:\\Users\\caraw\\Desktop\\gech\\SUBMIT_TO_ADVISOR\\outputs\\tables\\outputs/tables/modeling_results.csv'
+exit=1

@@ -1,0 +1,206 @@
+TIME-SERIES BRANCH -- STEP 1 AGGREGATION REPORT
+input: data/processed/cleaned_coffee.csv (read-only)   output: data\processed\monthly_aggregated.csv
+
+==============================================================================
+SECTION 0: Input verification
+==============================================================================
+Loaded 28,529 rows, 54 columns. Input verified.
+  PASS  row count == 28,529
+  PASS  ass_date, value_usd, net_wt_kg present
+  PASS  no NaN in value_usd, net_wt_kg
+  PASS  all value_usd > 0 and all net_wt_kg > 0
+
+Columns named in the task but absent from cleaned_coffee.csv, and how they are built:
+  destination_raw : = cleaned `destination` (as build_features.py does)
+  origin_single   : build_features.py expanded origin dictionary applied to `brand`;
+                    one match -> that origin, >= 2 -> BLEND, 0 -> NONE
+  grade_cat, process_label : not needed by this step, not derived
+  origin_single: 21 labels | NONE 3,559 rows | BLEND 1,829 rows | single-origin 23,141 rows
+  destination_raw: 103 distinct destinations
+
+Rows flagged by the cleaning step (KEPT here, every row is aggregated):
+  is_exact_duplicate  :  2,401 rows, 8.03% of total kg
+  is_near_duplicate   :  6,538 rows, 24.30% of total kg
+  price_extreme_high  :    577 rows, 0.06% of total kg
+
+==============================================================================
+SECTION 1: Date range and calendar size
+==============================================================================
+  date format       : ISO %Y-%m-%d (all 28,529 parsed)
+  min date          : 2022-07-08
+  max date          : 2026-10-10
+  distinct months with data : 37
+  calendar months 2022-07 .. 2026-10 inclusive : 52
+
+==============================================================================
+SECTION 2: Aggregation summary (months with data)
+==============================================================================
+  months with at least one transaction : 37
+  monthly_price_usd_kg = sum(value_usd) / sum(net_wt_kg)   (volume-weighted unit value)
+  n_unique_origins counts distinct origin_single labels except NONE (BLEND counts as one)
+
+==============================================================================
+SECTION 3: Full calendar table
+==============================================================================
+  months in calendar  : 52
+  months with data    : 37
+  months with no data : 15
+
+  months with 0 transactions:
+    2023-10
+    2023-11
+    2023-12
+    2024-01
+    2024-02
+    2024-03
+    2024-04
+    2024-05
+    2024-06
+    2025-01
+    2025-02
+    2025-03
+    2025-04
+    2025-05
+    2025-06
+
+  gap runs (consecutive empty months): 2; longest = 9 months
+    2023-10 .. 2024-06  (9 months)
+    2025-01 .. 2025-06  (6 months)
+  unbroken runs of months WITH data: 3; longest = 16 months
+    2022-07 .. 2023-09  (15 months)
+    2024-07 .. 2024-12  (6 months)
+    2025-07 .. 2026-10  (16 months)
+
+  day coverage of the first and last month with data:
+    2022-07: 2022-07-08 .. 2022-07-31 = 24 of 31 days  <- PARTIAL MONTH: its volume is not comparable to a full month
+    2026-10: 2026-10-01 .. 2026-10-10 = 10 of 31 days  <- PARTIAL MONTH: its volume is not comparable to a full month
+
+  date       n_trans  price USD/kg        volume kg
+  2022-07        838         6.006       22,653,800
+  2022-08        907         5.942       26,018,899
+  2022-09        461         5.834       14,092,662
+  2022-10        448         5.235       15,317,838
+  2022-11        526         5.398       17,938,597
+  2022-12        259         5.123        7,795,176
+  2023-01        216         5.143        7,520,346
+  2023-02        378         5.204       14,473,722
+  2023-03        475         5.619       15,087,529
+  2023-04        669         5.987       19,376,450
+  2023-05        900         6.079       25,300,492
+  2023-06      1,091         5.921       30,222,967
+  2023-07      1,283         5.535       33,766,396
+  2023-08        842         5.224       23,963,105
+  2023-09        569         4.932       17,429,391
+* 2023-10          0                               
+* 2023-11          0                               
+* 2023-12          0                               
+* 2024-01          0                               
+* 2024-02          0                               
+* 2024-03          0                               
+* 2024-04          0                               
+* 2024-05          0                               
+* 2024-06          0                               
+  2024-07      1,077         4.424       35,134,444
+  2024-08      1,074         4.606       36,898,162
+  2024-09        920         4.377       34,084,810
+  2024-10        885         4.420       36,239,061
+  2024-11        673         4.267       30,175,980
+  2024-12        674         4.320       29,280,740
+* 2025-01          0                               
+* 2025-02          0                               
+* 2025-03          0                               
+* 2025-04          0                               
+* 2025-05          0                               
+* 2025-06          0                               
+  2025-07        923         6.884       29,976,105
+  2025-08      1,007         6.713       36,956,840
+  2025-09        749         6.559       27,805,278
+  2025-10        866         6.462       38,055,260
+  2025-11        682         6.563       29,371,808
+  2025-12        632         6.684       29,776,681
+  2026-01        418         7.030       22,035,975
+  2026-02        486         7.415       20,872,651
+  2026-03        906         7.733       28,510,813
+  2026-04      1,283         7.414       45,626,894
+  2026-05      1,373         7.355       45,463,709
+  2026-06        504         6.991       20,220,932
+  2026-07        881         6.965       24,824,742
+  2026-08      1,155         6.606       45,215,109
+  2026-09      1,098         6.598       43,625,558
+  2026-10        401         6.872       17,506,007
+  * = month with no transactions (price and volume are NaN, counts are 0)
+
+==============================================================================
+SECTION 4: describe() for price and volume (months with data only)
+==============================================================================
+         monthly_price_usd_kg  monthly_volume_kg
+  count                37.000             37.000
+  mean                  5.958     26,989,592.671
+  std                   1.006     10,179,868.011
+  min                   4.267      7,520,345.720
+  25%                   5.204     19,376,450.000
+  50%                   5.987     27,805,278.480
+  75%                   6.713     34,084,810.360
+  max                   7.733     45,626,893.610
+
+==============================================================================
+SECTION 5: First 10 and last 10 rows
+==============================================================================
+first 10:
+        date monthly_price_usd_kg monthly_volume_kg  n_transactions  n_unique_destinations  n_unique_origins
+  2022-07-01               6.0059      22,653,799.8             838                     41                18
+  2022-08-01               5.9423      26,018,899.0             907                     45                17
+  2022-09-01               5.8342      14,092,662.0             461                     38                16
+  2022-10-01               5.2348      15,317,838.4             448                     43                13
+  2022-11-01               5.3984      17,938,597.0             526                     39                13
+  2022-12-01               5.1233       7,795,175.9             259                     36                16
+  2023-01-01               5.1432       7,520,345.7             216                     34                12
+  2023-02-01               5.2042      14,473,722.0             378                     34                14
+  2023-03-01               5.6194      15,087,528.9             475                     40                16
+  2023-04-01               5.9875      19,376,450.0             669                     40                17
+last 10:
+        date monthly_price_usd_kg monthly_volume_kg  n_transactions  n_unique_destinations  n_unique_origins
+  2026-01-01               7.0299      22,035,974.6             418                     43                14
+  2026-02-01               7.4150      20,872,651.2             486                     44                16
+  2026-03-01               7.7333      28,510,813.1             906                     42                16
+  2026-04-01               7.4138      45,626,893.6            1283                     56                18
+  2026-05-01               7.3555      45,463,709.3            1373                     53                18
+  2026-06-01               6.9905      20,220,931.9             504                     38                17
+  2026-07-01               6.9646      24,824,741.7             881                     53                18
+  2026-08-01               6.6056      45,215,109.0            1155                     53                17
+  2026-09-01               6.5982      43,625,558.5            1098                     53                18
+  2026-10-01               6.8722      17,506,006.8             401                     37                15
+
+==============================================================================
+SECTION 6: Assertions
+==============================================================================
+  PASS  no NaN in the date column
+  PASS  n_transactions is integer and >= 0
+  PASS  monthly_price_usd_kg > 0 wherever n_transactions > 0
+  PASS  monthly_volume_kg > 0 wherever n_transactions > 0
+  PASS  price and volume are NaN wherever n_transactions == 0
+  PASS  sum(n_transactions) == 28,529 (got 28,529)
+  PASS  sum(monthly_volume_kg) == sum(net_wt_kg) of the input
+  PASS  calendar rows == (max_month - min_month) + 1 = 52
+  PASS  calendar rows == the calendar size reported in SECTION 1
+  PASS  dates are unique and strictly increasing
+  PASS  months with data == distinct months in the input
+  all 11 assertions passed
+
+==============================================================================
+SECTION 7: VERDICT
+==============================================================================
+  months_with_data      = 37
+  months_with_no_data   = 15
+  total_calendar_months = 52
+  longest gap           = 9 consecutive months
+
+  VERDICT: TIME-SERIES MARGINAL (20-39 months with data). ARIMA/LSTM will struggle. Consider Random Forest + benchmarks only.
+  longest unbroken run  = 16 months with data
+
+  Note: the gaps are not random single months. A model that needs an unbroken
+  series (ARIMA, LSTM, seasonal decomposition) cannot use the months on either
+  side of a long gap as one sequence without imputing the gap; the usable
+  unbroken history is 16 months, not 37.
+  Partial month(s) 2022-07, 2026-10: price is usable, volume is not comparable
+  to full months -- drop or scale it before forecasting volume.

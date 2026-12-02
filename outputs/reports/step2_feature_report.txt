@@ -1,0 +1,82 @@
+Time-series branch, STEP 2 -- monthly feature matrix (primary + dedup variant).
+
+    python ts_step2_features.py
+
+Inputs (read-only): cleaned_coffee.csv, data/monthly_aggregated.csv (Step 1)
+Outputs           : data/monthly_features.csv          (all 28,529 records)
+                    data/monthly_features_dedup.csv    (exact duplicates collapsed to one copy)
+                    outputs/reports/step2_feature_report.txt
+
+Design (every choice is written to the report):
+  * Only months WITH data become rows; the three blocks found in Step 1 are kept apart.
+      block 1 = 2022-07..2023-09, block 2 = 2024-07..2024-12, block 3 = 2025-07..2026-10
+  * 2026-10 is dropped: it covers 1-10 October only, so its price and volume are not
+    a month's outcome. This makes the test block 15 months (2025-07..2026-09).
+  * Split: TRAIN = blocks 1+2 (21 rows), TEST = block 3 (15 rows).
+  * Every lag / rolling / change feature uses PAST months of the SAME block only:
+      lag_k            = value k months earlier in the block (NaN for the first k rows)
+      rolling_mean_3_* = mean of lag_1..lag_3 (the current month is NOT included)
+      price_change_vs_prev_month = lag_1_price - lag_2_price (last month's change)
+  * n_transactions / n_unique_destinations / n_unique_origins are the SAME-month counts
+    the Step 3 spec names. They are only known once the month is over, so lag_1_ versions
+    are also provided for a leakage-safe comparison.
+  * Dedup: cleaned_coffee.csv flags EVERY copy of an exact duplicate (keep=False). The
+    dedup variant keeps the first copy of each group, using the cleaning step's own key
+    (ass_date, brand, value_usd, net_wt_kg, destination).
+
+
+==============================================================================
+STEP 2 -- MONTHLY FEATURE MATRIX
+==============================================================================
+  loaded data/processed/cleaned_coffee.csv: 28,529 rows (read-only)
+
+==============================================================================
+A. Primary aggregation, cross-checked against Step 1
+==============================================================================
+  PASS  re-aggregation equals data\processed\monthly_aggregated.csv on all 37 months
+
+==============================================================================
+B. Dedup aggregation
+==============================================================================
+  is_exact_duplicate flags 2,401 rows = every copy in 1,053 groups
+  PASS  the flag equals duplicated(key, keep=False) on the cleaning key
+  dedup keeps the first copy: drops 1,348 rows (4.53% of kg), keeps 27,181
+
+==============================================================================
+C. Features
+==============================================================================
+  dropped month(s): 2026-10 (partial: 1-10 October only)
+  block 1: 2022-07 .. 2023-09  15 rows  split TRAIN
+  block 2: 2024-07 .. 2024-12   6 rows  split TRAIN
+  block 3: 2025-07 .. 2026-09  15 rows  split TEST
+  partial months kept and flagged: 2022-07, 2024-07, 2025-07
+  lag features use the same block only; rolling means and price change use past months only
+
+==============================================================================
+D. Assertions
+==============================================================================
+  PASS  primary: train = 21 rows (got 21)
+  PASS  primary: test = 15 rows (got 15)
+  PASS  primary: no-2024 train (block 1) = 15 rows
+  PASS  primary: no lag/rolling/change value on the first row of any block
+  PASS  primary: every lag equals the value k months earlier in the same block
+  PASS  primary: targets finite and > 0
+  PASS  dedup: train = 21 rows (got 21)
+  PASS  dedup: test = 15 rows (got 15)
+  PASS  dedup: no-2024 train (block 1) = 15 rows
+  PASS  dedup: no lag/rolling/change value on the first row of any block
+  PASS  dedup: every lag equals the value k months earlier in the same block
+  PASS  dedup: targets finite and > 0
+  PASS  dedup volume <= primary volume every month
+
+==============================================================================
+E. Effect of dedup on the monthly series
+==============================================================================
+  volume change: mean -3.98%, min -14.71%, max +0.00%
+  price  change: mean -0.10%, min -0.88%, max +0.59%
+
+==============================================================================
+F. Saved
+==============================================================================
+  data\processed\monthly_features.csv: 36 rows x 23 cols
+  data\processed\monthly_features_dedup.csv: 36 rows x 23 cols

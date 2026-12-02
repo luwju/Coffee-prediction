@@ -1,0 +1,52 @@
+STEP 0 -- LOAD AND ASSERT
+  PASS  primary: train = 21 (got 21), test = 15 (got 15)
+  PASS  A_no_2024: train = 15 (got 15), test = 15 (got 15)
+  PASS  B_dedup: train = 21 (got 21), test = 15 (got 15)
+  PASS  primary: no lag feature has a value where block_id changed
+  PASS  primary: 2024 block is block_id 2
+  PASS  dedup: no lag feature has a value where block_id changed
+  PASS  dedup: 2024 block is block_id 2
+  PASS  primary and dedup cover the same months
+
+STEPS 1-3 -- RANDOM FOREST AND BENCHMARKS (primary split)
+       model target  n_train            MAE           RMSE    MAPE       R2  n_test_effective
+RandomForest  price       15         1.7311         1.7588 24.6518 -18.4903                12
+RandomForest volume       15 7,190,366.2985 9,185,615.1365 19.0876   0.1142                12
+           model target coverage             MAE            RMSE    MAPE        R2  n_test_effective
+           Naive  price    14/15          0.2021          0.2427  2.8733    0.6119                14
+  Seasonal naive  price     9/15          1.5197          1.8348 22.8572 -142.4529                 9
+Moving average 3  price    12/15          0.3311          0.3973  4.6872    0.0055                12
+     Global mean  price    15/15          1.7124          1.7533 24.4894  -20.6732                15
+           Naive volume    14/15  8,651,326.0221 11,346,481.4202 29.0817   -0.5207                14
+  Seasonal naive volume     9/15  4,871,419.1200  6,792,581.4131 13.8229    0.0151                 9
+Moving average 3 volume    12/15 10,858,640.6386 12,405,316.9580 35.0926   -0.6155                12
+     Global mean volume    15/15 10,059,456.9710 12,733,150.8150 26.8585   -1.0396                15
+
+STEP 4 -- SENSITIVITY
+    split target  n_train            MAE    MAPE       R2  d_MAE_pct_vs_primary
+  primary  price       15         1.7311 24.6518 -18.4903                0.0000
+  primary volume       15 7,190,366.2985 19.0876   0.1142                0.0000
+A_no_2024  price       12         1.4702 20.8444 -13.3678              -15.0705
+A_no_2024 volume       12 7,812,178.1425 20.6362   0.0206                8.6478
+  B_dedup  price       15         1.7244 24.5944 -18.3700               -0.3898
+  B_dedup volume       15 6,157,581.4160 17.2163   0.2626              -14.3635
+
+STEP 7 -- ASSERTIONS
+  PASS  RF metrics finite
+  PASS  at least 2 benchmarks with all-finite metrics (4)
+  PASS  n_test_effective > 0 for RF and all benchmarks
+  PASS  rf_results has 2 rows (2)
+  PASS  benchmark_results has 8 rows (8)
+  PASS  sensitivity_results has 6 rows (6)
+  PASS  sensitivity metrics finite
+
+STEP 8 -- FINAL CHECKLIST
+  [x] outputs\tables\rf_results.csv
+  [x] outputs\tables\benchmark_results.csv
+  [x] outputs\tables\sensitivity_results.csv
+  [x] outputs\figures\rf_vs_benchmarks.png
+  [x] outputs\reports\step3_results.md
+  [x] RF beats naive by -729.7% on price, +17.8% on volume (same months; leakage-safe: -702.6% / -2.9%)
+  [x] 2024 block: price hurts by 15.1%, volume helps by 8.6%
+  [x] Duplicates: change volume by -6.60%, change RF MAE by -14.4% (volume) / -0.4% (price)
+  [x] VERDICT: DO NOT CLAIM RF AS A CONTRIBUTION: the leakage-safe RF does not beat the naive benchmark; report the benchmarks and the data limitation instead.

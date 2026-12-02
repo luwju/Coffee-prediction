@@ -1,0 +1,12 @@
+# Python 3.11 (tested with 3.11.9). Exact versions used for the results in outputs/.
+pandas==3.0.3
+numpy==2.4.6
+scikit-learn==1.9.0
+catboost==1.2.10
+xgboost==3.2.0
+shap==0.51.0
+scipy==1.17.1
+matplotlib==3.11.0
+seaborn==0.13.2
+openpyxl==3.1.5
+pytest==9.1.1

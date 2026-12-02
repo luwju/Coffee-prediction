@@ -1,0 +1,79 @@
+PRICE-TIER CLASSIFICATION -- precision / recall / F1 / accuracy
+==============================================================================
+
+tiers: Commercial < 4.50 <= Premium < 7.50 <= Specialty USD/kg
+scored on the HOLDOUT_FOLD5 holdout (n=5,532); the predicted tier is
+read straight off the predicted continuous price, so no classifier was fitted.
+
+--- CatBoost ----------------------------------------------------------------
+accuracy            : 0.6712
+macro precision     : 0.7115
+macro recall        : 0.6377
+macro F1            : 0.6532
+
+  class         precision   recall       f1   support
+  Commercial       0.6190   0.4225   0.5022     1,342
+  Premium          0.5691   0.8185   0.6714     2,253
+  Specialty        0.9462   0.6722   0.7860     1,937
+
+  confusion matrix (rows = actual, cols = predicted)
+                 Commercial      Premium    Specialty
+  Commercial            567          761           14
+  Premium               349        1,844           60
+  Specialty               0          635        1,302
+
+--- XGBoost -----------------------------------------------------------------
+accuracy            : 0.6640
+macro precision     : 0.6875
+macro recall        : 0.6171
+macro F1            : 0.6207
+
+  class         precision   recall       f1   support
+  Commercial       0.6455   0.2809   0.3915     1,342
+  Premium          0.5652   0.8043   0.6639     2,253
+  Specialty        0.8519   0.7661   0.8067     1,937
+
+  confusion matrix (rows = actual, cols = predicted)
+                 Commercial      Premium    Specialty
+  Commercial            377          946           19
+  Premium               202        1,812          239
+  Specialty               5          448        1,484
+
+--- RandomForest ------------------------------------------------------------
+accuracy            : 0.6656
+macro precision     : 0.6843
+macro recall        : 0.6220
+macro F1            : 0.6266
+
+  class         precision   recall       f1   support
+  Commercial       0.6429   0.3018   0.4108     1,342
+  Premium          0.5678   0.7821   0.6580     2,253
+  Specialty        0.8421   0.7821   0.8110     1,937
+
+  confusion matrix (rows = actual, cols = predicted)
+                 Commercial      Premium    Specialty
+  Commercial            405          919           18
+  Premium               225        1,762          266
+  Specialty               0          422        1,515
+
+--- Ridge -------------------------------------------------------------------
+accuracy            : 0.6244
+macro precision     : 0.6339
+macro recall        : 0.5783
+macro F1            : 0.5761
+
+  class         precision   recall       f1   support
+  Commercial       0.5778   0.2325   0.3316     1,342
+  Premium          0.5307   0.7337   0.6159     2,253
+  Specialty        0.7933   0.7687   0.7808     1,937
+
+  confusion matrix (rows = actual, cols = predicted)
+                 Commercial      Premium    Specialty
+  Commercial            312        1,014           16
+  Premium               228        1,653          372
+  Specialty               0          448        1,489
+
+note: tiers are a coarse re-binning of the same target the regressors predict.
+The confusion structure is dominated by the tier boundary: a 4.49 vs 4.51 USD/kg
+error moves a row across a class boundary and is scored as a full error, which is
+why accuracy is lower than the regression R2 would suggest.

@@ -1,0 +1,322 @@
+
+==============================================================================
+STEP 1 -- Load & normalize column names
+==============================================================================
+rows loaded            : 28,529
+columns                : ['ass_date', 'brand', 'value_etb', 'value_usd', 'net_wt_kg', 'destination']
+duplicate column names : 0
+fully blank rows       : 0
+
+==============================================================================
+STEP 2 -- Type coercion & date parsing
+==============================================================================
+null ass_date    : 0
+null value_etb   : 1
+null value_usd   : 0
+null net_wt_kg   : 0
+non-positive value_usd: 0
+non-positive net_wt_kg: 0
+date range            : 2022-07-08 .. 2026-10-10
+
+==============================================================================
+STEP 3 -- Target creation (price per kg, log price)
+==============================================================================
+price_usd_kg (pre-filter, n=28,529)
+  min    : 0.309825
+  q25    : 5.357178
+  median : 6.790168
+  mean   : 8.524302
+  q75    : 8.781815
+  max    : 1,459.609091
+  std    : 20.989208
+price_usd_kg <= 0 or null: 0
+log_price non-null       : 28,529
+price_etb_kg null        : 1 (missing ETB is NOT a drop criterion)
+
+==============================================================================
+STEP 4 -- Validity filtering (log every drop)
+==============================================================================
+rows failing [null ass_date               ]: 0
+rows failing [value_usd null or <= 0      ]: 0
+rows failing [net_wt_kg null or <= 0      ]: 0
+rows failing [price_usd_kg null or <= 0   ]: 0
+rows failing [brand null or empty         ]: 0
+rows dropped at STEP 4 : 0 (0.0000%)
+reason breakdown       : (none -- every row passed the validity checks)
+rows remaining         : 28,529
+
+rows after STEP 4 : 28,529 (initial 28,529)
+
+==============================================================================
+STEP 5 -- Flag roasted / retail rows (kept, not dropped)
+==============================================================================
+contains ROASTED/GROUND (literal rule): 2,555
+  of which 'NOT ROASTED' boilerplate  : 2,184
+is_roasted == 1 (negation-aware)      : 371
+
+net_wt_kg distribution for is_roasted == 1:
+  min    : 4.75
+  median : 375.00
+  mean   : 1,792.38
+  max    : 15,360.00
+price_usd_kg distribution for is_roasted == 1:
+  min    : 0.4482
+  median : 11.8628
+  mean   : 12.9891
+  max    : 69.3138
+share of total kg in roasted rows     : 0.067%
+
+==============================================================================
+STEP 6 -- ORIGIN features (multi-label)
+==============================================================================
+  origin_djimmah          2,306
+  origin_yirgacheffe      4,526
+  origin_sidamo           7,683
+  origin_guji             4,388
+  origin_limu             1,884
+  origin_lekempti         2,740
+  origin_harar              487
+  origin_kaffa              280
+  origin_sheka              264
+  origin_bench_maji         532
+  origin_wolaita             12
+  origin_nekemte            791
+  origin_tepi               101
+  origin_gemadro             45
+  origin_west_arsi          165
+  origin_kochere            192
+  origin_gesha              340
+  origin_bale                89
+  origin_arbegona            39
+
+n_origins distribution:
+n_origins
+0     3943
+1    22770
+2     1404
+3      370
+4       34
+5        8
+
+rows with n_origins == 0 : 3,943 (13.82%)
+    - ETHIOPIAN GREEN COFFEE CROP YEAR 2021-22 GRADE:2 WASHED (0001 )
+    - COFFEE -3200 BAGS UNWASHED ARABICA ETHIOPINA YIRGACHFFEE G-4 (CERT NO.0445-0454 )
+    - WASHED COFFEE ( )
+    - ROASTED AND GROUNDED COFFEE ( )
+    - ETHIOPIAN ORIGIN GREEN COFFEE BEAN NATURAL LEKEMET G4 CROP YEAR 21/22 (CER NO. 0053 0054 0055 )
+    - ETHIOPIAN ORIGIN GREEN COFFEE BEAN NATURAL DJIMMA G4 CROP YEAR 21/22 (CER NO. 0015-0016-0017 )
+    - ETHIOPIAN COFFEE UN WASHED ARABICA DJIMMA GRADE 5 CROP 2021/2022 (CERT 017,018,019,020 )
+    - ETHIOPIAN ORIGIN UNWASHED ARABIC DIJMAH GRADE 5 (CER NO. 0006 )
+    - WASHED ARABICA ETHIOPIAANDERECHA GRADE 1 COFFEE (SERT NO.0059 071-45475576---ET552---15-07-2022)
+    - GREEN COFFEE-ETHIOPIA ARABICA WASHED YIGRACHEFFEE GRADE 2 (CART NO.0001 )
+
+==============================================================================
+STEP 7 -- PROCESS features
+==============================================================================
+is_washed        : 8,712   (naive 'WASHED' substring test: 21,347)
+is_unwashed      : 13,620
+is_natural       : 6,227
+is_honey         : 61
+is_anaerobic     : 82
+process_conflict : 985
+no process flag at all: 2,027
+
+==============================================================================
+STEP 8 -- GRADE extraction
+==============================================================================
+grade distribution (1-5 numeric, 6 = UG/under-grade, NaN = not stated):
+  grade   1:  6,258  (21.94%)
+  grade   2:  6,375  (22.35%)
+  grade   3:  1,304  ( 4.57%)
+  grade   4:  5,992  (21.00%)
+  grade   5:  5,380  (18.86%)
+  grade   6:  1,479  ( 5.18%)
+  grade NaN:  1,741  ( 6.10%)
+grade_missing == 1 : 1,741
+multiple grade mentions in brand (first taken): 2,450
+UG rows that also state a 1-5 grade (grade wins): 67
+
+==============================================================================
+STEP 9 -- Other binary flags
+==============================================================================
+is_organic  : 291
+is_peaberry : 24
+is_gesha_flag: 340 (alias of origin_gesha)
+
+==============================================================================
+STEP 10 -- Certification count
+==============================================================================
+cert_count distribution:
+    0: 17,573
+    1:  5,107
+    2:  4,345
+    3:    858
+    4:    302
+    5:    135
+    6:    123
+    7:     29
+    8:     24
+    9:      8
+   10:     16
+   11:      2
+   12:      6
+   13:      1
+rows with cert_count == 0 : 17,573
+CAVEAT: year tokens '20xx' appear in 3,793 brands and gram weights (250G/500G) in 144 brands; both inflate cert_count under the specified regex.
+
+==============================================================================
+STEP 11 -- Derived quantity features
+==============================================================================
+is_small_lot (<5,000 kg)  : 3,894
+is_container (>=19,200 kg): 20,362
+net_wt_kg min/median/max  : 1.00 / 19,440.00 / 646,600.00
+month range               : 1 .. 12
+
+==============================================================================
+STEP 12 -- Destination cleaning
+==============================================================================
+distinct destinations before: 103 | after: 103
+cells set to UNKNOWN         : 0
+
+value_counts BEFORE standardization (top 15):
+  United States                     3,520
+  Saudi Arabia                      3,347
+  Germany                           2,472
+  Korea, Republic of                2,253
+  Belgium                           1,946
+  Japan                             1,823
+  China                             1,703
+  United Arab Emirates              1,092
+  Australia                           957
+  Italy                               936
+  Taiwan, Province of China           858
+  Sudan                               825
+  France                              697
+  United Kingdom                      538
+  Canada                              520
+
+standardizations applied:
+  Korea, Republic Of               -> South Korea    (2,253 rows)
+  Taiwan, Province Of China        -> Taiwan         (858 rows)
+  United States                    -> USA            (3,520 rows)
+  United Kingdom                   -> UK             (538 rows)
+  United Arab Emirates             -> UAE            (1,092 rows)
+
+value_counts AFTER standardization (top 15):
+  USA                               3,520
+  Saudi Arabia                      3,347
+  Germany                           2,472
+  South Korea                       2,253
+  Belgium                           1,946
+  Japan                             1,823
+  China                             1,703
+  UAE                               1,092
+  Australia                           957
+  Italy                               936
+  Taiwan                              858
+  Sudan                               825
+  France                              697
+  UK                                  538
+  Canada                              520
+
+Non-standard names left untouched (needs data-owner confirmation):
+  Russian Federation                  487
+  Viet Nam                              6
+  Syrian Arab Republic                  8
+  Libyan Arab Jamahiriya               11
+  Macau                                 6
+  Swaziland                             4
+  Kazakstan                             1
+  Reunion                               2
+  Congo                                 1
+  Hong Kong                           313
+
+==============================================================================
+STEP 13 -- Duplicate detection (flag only, no drops)
+==============================================================================
+is_exact_duplicate == 1 : 2,401 rows in groups (1,348 removable copies)
+is_near_duplicate  == 1 : 6,538 rows in groups (4,039 removable copies)
+exact duplicate groups  : 1,053
+NOTE: flags mark EVERY member of a duplicate group so both sides are traceable; use the 'removable copies' count when de-duplicating later.
+
+==============================================================================
+STEP 14 -- Outlier flagging on price_usd_kg (flag only)
+==============================================================================
+Q1 = 5.3572 | Q3 = 8.7818 | IQR = 3.4246
+fences: low < 0.2202 | high > 13.9188 | extreme > 19.0557
+price_outlier_low   : 0
+price_outlier_high  : 1,193
+price_extreme_high  : 577
+
+Top 10 highest price_usd_kg:
+  idx  17573 | 1,459.6091 |      3.30 kg | SUPER NATURAL SIDAMA KERAMO AUCTION LOT GRADE 1FAYSEL ABDOSH TST-EST-0
+  idx   2590 |   924.7316 |     52.00 kg | NATURAL WEST ARSI GRADE 1 KOKOSA COFFEE (CERT NO. 0005 )
+  idx  13520 |   920.1532 |     96.00 kg | NATURAL SIDAMO GRADE 1
+  idx   2765 |   913.3281 |    240.00 kg | 8 BOXE NATURAL SIDAMO GRAE 1 COFFEE COE LOT 1A (AWB#071-44974311, FLIG
+  idx   2229 |   907.7572 |    210.00 kg | NATURAL SIDAMO GRADE 1 (AWB#071-44974252 FLIGHT#ET672)
+  idx  17039 |   711.5518 |     44.00 kg | NATURAL SIDAMA KERAMO SUPER NATURAL GRADE 1 CROP YEAR 2024/2025 TESTI-
+  idx  26991 |   662.5000 |     10.00 kg | ETHIOPIAN GREEN COFFEE NATURAL SIDAMA G1 EPN01 CROP YEAR 2025/26
+  idx  26749 |   641.6667 |     15.00 kg | ETHIOPIAN GREEN COFFEE NATURAL SIDAMA G1 Echoes of the Peak EPN03 CROP
+  idx  17038 |   540.0587 |     63.00 kg | WASHED SIDAMA HONEY HAMASHO GRADE 1 CROP YEAR 2024/2025 TST-BB-0029-20
+  idx  18500 |   533.5714 |      7.00 kg | ETHIOPIA NATURAL SIDAMA G1
+
+Bottom 10 lowest price_usd_kg:
+  idx   2596 |     0.3098 | 40,000.00 kg | COFFEE HUSK (0039 , 0040 ,0041 & 0042 )
+  idx   6619 |     0.3193 | 20,000.00 kg | COFFEE HUSK (CERT No.0047 & 0048 )
+  idx  13143 |     0.4017 | 38,880.00 kg | GREEN COFFEE ETHIOPIA ARABICA LEKEMPTI GRADE 4
+  idx   1661 |     0.4096 |    343.00 kg | COFFEE HUSKS ( )
+  idx   3232 |     0.4152 |  1,568.00 kg | COFFEE HUSKS ( )
+  idx   6498 |     0.4482 |      4.75 kg | ROASTED COFFEE ( )
+  idx  22231 |     0.4800 |  1,250.00 kg | Hashara
+  idx  22780 |     0.5600 |      5.00 kg | buna kirfit/coffee husk
+  idx  18532 |     0.5616 | 182,700.00 kg | COFFEE, NOT ROASTED OR DECAFFEINATED ETHIOPIAN ARABICA COFFEE LEKEMPTI
+  idx   4048 |     0.5907 | 38,000.00 kg | PET FLAKES ( )
+
+==============================================================================
+STEP 15 -- log_price clipping column
+==============================================================================
+1st pct of log_price  : 1.145976  -> price_usd_kg = 3.1455
+99th pct of log_price : 3.657631  -> price_usd_kg = 38.7694
+values clipped (low)  : 285
+values clipped (high) : 286
+original log_price kept untouched: 28,529 non-null
+
+==============================================================================
+STEP 16 -- Final column ordering & quality checks
+==============================================================================
+columns in output : 54
+unexpected columns: none
+original_row_index kept aside as metadata until the row log is written, then excluded
+
+==============================================================================
+STEP 18 -- Row-level log
+==============================================================================
+KEPT    : 16,371
+FLAGGED : 12,158
+DROPPED : 0
+TOTAL   : 28,529
+
+==============================================================================
+QUALITY CHECKS
+==============================================================================
+  PASS  no NaN in ass_date
+  PASS  no NaN in value_usd
+  PASS  no NaN in net_wt_kg
+  PASS  no NaN in price_usd_kg
+  PASS  price_usd_kg > 0 for all rows
+  PASS  grade in {1..6, NaN}
+  PASS  origin_*/is_* columns are 0/1 only
+  PASS  log_price == ln(price_usd_kg) within 1e-6
+  PASS  log_price_clip within original range
+  PASS  output rows == KEPT + FLAGGED
+
+  rows: kept=16,371 flagged=12,158 dropped=0 total_logged=28,529
+
+==============================================================================
+FINAL DELIVERABLES
+==============================================================================
+  [x] data/processed/cleaned_coffee.csv   (28,529 rows x 54 cols)
+  [x] outputs/reports/cleaning_report.txt
+  [x] data/processed/cleaning_log.csv   (28,529 rows)
+  [x] Final row count: 28,529 (kept: 16,371, flagged: 12,158, dropped: 0)
+  [ ] Open questions for the data owner: see section 13 of outputs/reports/cleaning_report.txt

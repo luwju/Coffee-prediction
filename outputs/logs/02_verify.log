@@ -1,0 +1,106 @@
+=== FILE / SHAPE ===
+  PASS  cleaned rows == raw rows (no drops expected)
+  PASS  cleaning_log rows == raw rows
+  PASS  raw has 28,529 data rows
+  PASS  column order matches spec exactly
+  PASS  54 columns
+
+=== PHYSICAL CSV INTEGRITY ===
+  PASS  no embedded newlines (line count == rows+1)
+  PASS  log has no embedded newlines
+
+=== TYPE / VALUE INTEGRITY ===
+  PASS  no blanks in ass_date
+  PASS  no blanks in value_usd
+  PASS  no blanks in net_wt_kg
+  PASS  no blanks in price_usd_kg
+  PASS  price_usd_kg > 0 everywhere
+  PASS  price_usd_kg has no inf
+  PASS  ass_date all parse as ISO
+  PASS  dates equal the raw day-first parse
+
+=== TARGET RECOMPUTED FROM RAW ===
+  PASS  price_usd_kg == raw value_usd / raw net_wt
+  PASS  log_price == ln(price) (1e-9)
+  PASS  log_price_clip == clip(log_price, 1st, 99th)
+  PASS  qty_log == log1p(net_wt)
+  PASS  price_etb_kg == etb/wt (1 blank where ETB missing)
+
+=== BINARY COLUMNS ===
+  PASS  all 37 origin_*/is_*/flag columns are literal 0/1
+  PASS  grade values subset of {1..6, blank}
+  PASS  grade_missing consistent with blank grade
+  PASS  n_origins == row sum of origin_*
+  PASS  is_gesha_flag == origin_gesha
+  PASS  process_conflict == is_washed & is_unwashed
+  PASS  is_washed and is_unwashed never both 1 and 0 mismatch
+
+=== DATE-DERIVED ===
+  PASS  month correct
+  PASS  day_of_week correct (0=Mon)
+  PASS  day_of_month correct
+
+=== SPOT CHECKS vs RAW TEXT ===
+  PASS  row0 brand preserved (DJIMMAH washed G-4)
+  PASS  row0 grade == 4
+  PASS  row0 origin_djimmah == 1
+  PASS  row0 is_washed == 1 and is_unwashed == 0
+  PASS  row0 cert_count == 2 (0014, 0015)
+  PASS  row0 price == 189384.51/38400
+  PASS  row0 date 2022-07-08
+  PASS  multi-origin row: yirgacheffe+guji+sidamo == 1
+  PASS  multi-lot row grade == 1 (GRADE-1 first)
+  PASS  multi-lot row is_washed & is_natural
+  PASS  every UNWASHED row has is_unwashed == 1
+  PASS  UNWASHED rows without a separate WASHED mention are not washed
+  PASS  'NOT ROASTED' rows are not is_roasted
+  PASS  real roasted rows exist
+  PASS  husk rows kept (15)
+  PASS  price_outlier_low == 0 consistent with fence below min price
+  PASS  price_outlier_high/ extreme consistent with fences
+  PASS  report documents the empty low-outlier tail
+
+=== DESTINATION ===
+  PASS  no blank destination
+  PASS  no 'Korea, Republic of' left
+  PASS  no 'Taiwan, Province of China' left
+  PASS  USA/UK/UAE/South Korea/Taiwan present
+  PASS  destination total == rows
+  PASS  no double spaces
+
+=== LOG CONSISTENCY ===
+  PASS  log index covers 0..n-1 exactly once
+  PASS  status vocabulary
+  PASS  KEPT + FLAGGED == cleaned rows
+  PASS  KEPT rows have reason 'no flags'
+  PASS  FLAGGED rows all have a reason
+  PASS  no FLAGGED row missing all known flags in the clean file
+  PASS  log roasted count == clean is_roasted count
+  PASS  log duplicate rows == union of dup flags
+
+=== REPORT ===
+  PASS  report section: 1. ROW COUNTS
+  PASS  report section: 2. STEP 4 FILTERING
+  PASS  report section: 3. GRADE DISTRIBUTION
+  PASS  report section: 4. ORIGIN COVERAGE
+  PASS  report section: 5. PROCESS / QUALITY FLAGS
+  PASS  report section: 6. DESTINATION
+  PASS  report section: 7. DUPLICATES
+  PASS  report section: 8. PRICE OUTLIERS
+  PASS  report section: 9. LOG PRICE CLIPPING
+  PASS  report section: 10. QUANTITY FEATURES
+  PASS  report section: 11. ROW-LEVEL LOG SUMMARY
+  PASS  report section: 12. ASSUMPTIONS
+  PASS  report section: 13. UNRESOLVED ISSUES
+  PASS  report states 28,529 final rows
+  PASS  report mapping table lists United States -> USA (3,520)
+  PASS  report mapping table lists Korea, Republic of -> South Korea (2,253)
+  PASS  report mapping table lists Taiwan, Province of China -> Taiwan (858)
+  PASS  report mapping table lists United Kingdom -> UK (538)
+  PASS  report mapping table lists United Arab Emirates -> UAE (1,092)
+  PASS  report destination distinct counts agree with actual uniques
+  PASS  report row-log summary lists KEPT/FLAGGED/DROPPED/TOTAL
+  PASS  report has top-10 and bottom-10
+  PASS  report has no obviously broken number (nan/inf)
+
+ALL INDEPENDENT CHECKS PASSED
